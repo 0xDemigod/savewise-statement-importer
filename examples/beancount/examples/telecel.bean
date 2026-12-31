@@ -1,0 +1,44 @@
+2026-09-01 open Assets:Wallet GHS
+2026-09-01 open Equity:Unclassified GHS
+
+2026-09-01 ! "P2P transfer received"
+  reference: "SYN-TEL-001"
+  Assets:Wallet  1500.00 GHS
+  Equity:Unclassified  -1500.00 GHS
+
+2026-09-02 ! "GhIPSS P2P transfer to 0240000012"
+  reference: "SYN-TEL-002"
+  Assets:Wallet  -200.00 GHS
+  Equity:Unclassified  200.00 GHS
+
+2026-09-02 ! "Transfer fee"
+  reference: "SYN-TEL-003"
+  Assets:Wallet  -1.50 GHS
+  Equity:Unclassified  1.50 GHS
+
+2026-09-04 ! "Data bundle purchase"
+  reference: "SYN-TEL-004"
+  Assets:Wallet  -75.00 GHS
+  Equity:Unclassified  75.00 GHS
+
+2026-09-05 ! "Airtime purchase"
+  reference: "SYN-TEL-005"
+  Assets:Wallet  -15.00 GHS
+  Equity:Unclassified  15.00 GHS
+
+2026-09-07 ! "Merchant payment"
+  reference: "SYN-TEL-006"
+  Assets:Wallet  -150.00 GHS
+  Equity:Unclassified  150.00 GHS
+
+2026-09-08 ! "Cash out"
+  reference: "SYN-TEL-007"
+  Assets:Wallet  -300.00 GHS
+  Equity:Unclassified  300.00 GHS
+
+2026-09-10 ! "Reversal for transfer"
+  reference: "SYN-TEL-008"
+  Assets:Wallet  50.00 GHS
+  Equity:Unclassified  -50.00 GHS
+
+2026-09-11 balance Assets:Wallet 808.50 GHS

@@ -1,0 +1,124 @@
+2026-07-01 open Assets:Wallet GHS
+2026-07-01 open Equity:Unclassified GHS
+
+2026-07-01 ! "Akosua Mensah"
+  reference: "SYN-MTN-001"
+  Assets:Wallet  3200.00 GHS
+  Equity:Unclassified  -3200.00 GHS
+
+2026-07-02 ! "Kofi Boateng"
+  reference: "SYN-MTN-002"
+  Assets:Wallet  -453.00 GHS
+  Equity:Unclassified  453.00 GHS
+
+2026-07-03 ! "MTN Data"
+  reference: "SYN-MTN-003"
+  Assets:Wallet  -120.00 GHS
+  Equity:Unclassified  120.00 GHS
+
+2026-07-04 ! "MTN Airtime"
+  reference: "SYN-MTN-004"
+  Assets:Wallet  -25.00 GHS
+  Equity:Unclassified  25.00 GHS
+
+2026-07-06 ! "Adom Agent"
+  reference: "SYN-MTN-005"
+  Assets:Wallet  -303.00 GHS
+  Equity:Unclassified  303.00 GHS
+
+2026-07-08 ! "Osu Groceries"
+  reference: "SYN-MTN-006"
+  Assets:Wallet  -245.50 GHS
+  Equity:Unclassified  245.50 GHS
+
+2026-07-10 ! "ECG"
+  reference: "SYN-MTN-007"
+  Assets:Wallet  -180.00 GHS
+  Equity:Unclassified  180.00 GHS
+
+2026-07-12 ! "Kofi Boateng"
+  reference: "SYN-MTN-008"
+  Assets:Wallet  50.00 GHS
+  Equity:Unclassified  -50.00 GHS
+
+2026-08-01 ! "Akosua Mensah"
+  reference: "SYN-MTN-009"
+  Assets:Wallet  3200.00 GHS
+  Equity:Unclassified  -3200.00 GHS
+
+2026-08-03 ! "Kofi Boateng"
+  reference: "SYN-MTN-010"
+  Assets:Wallet  -503.75 GHS
+  Equity:Unclassified  503.75 GHS
+
+2026-08-04 ! "MTN Data"
+  reference: "SYN-MTN-011"
+  Assets:Wallet  -150.00 GHS
+  Equity:Unclassified  150.00 GHS
+
+2026-08-06 ! "Accra Market"
+  reference: "SYN-MTN-012"
+  Assets:Wallet  -325.00 GHS
+  Equity:Unclassified  325.00 GHS
+
+2026-08-09 ! "Adom Agent"
+  reference: "SYN-MTN-013"
+  Assets:Wallet  -404.00 GHS
+  Equity:Unclassified  404.00 GHS
+
+2026-08-13 ! "MTN Airtime"
+  reference: "SYN-MTN-014"
+  Assets:Wallet  -30.00 GHS
+  Equity:Unclassified  30.00 GHS
+
+2026-08-15 ! "ECG"
+  reference: "SYN-MTN-015"
+  Assets:Wallet  -200.00 GHS
+  Equity:Unclassified  200.00 GHS
+
+2026-09-01 ! "Akosua Mensah"
+  reference: "SYN-MTN-016"
+  Assets:Wallet  3500.00 GHS
+  Equity:Unclassified  -3500.00 GHS
+
+2026-09-03 ! "Kofi Boateng"
+  reference: "SYN-MTN-017"
+  Assets:Wallet  -604.50 GHS
+  Equity:Unclassified  604.50 GHS
+
+2026-09-05 ! "MTN Data"
+  reference: "SYN-MTN-018"
+  Assets:Wallet  -180.00 GHS
+  Equity:Unclassified  180.00 GHS
+
+2026-09-07 ! "Osu Groceries"
+  reference: "SYN-MTN-019"
+  Assets:Wallet  -360.00 GHS
+  Equity:Unclassified  360.00 GHS
+
+2026-09-11 ! "Adom Agent"
+  reference: "SYN-MTN-020"
+  Assets:Wallet  -505.00 GHS
+  Equity:Unclassified  505.00 GHS
+
+2026-09-14 ! "MTN Airtime"
+  reference: "SYN-MTN-021"
+  Assets:Wallet  -40.00 GHS
+  Equity:Unclassified  40.00 GHS
+
+2026-09-16 ! "Ama Owusu"
+  reference: "SYN-MTN-022"
+  Assets:Wallet  250.00 GHS
+  Equity:Unclassified  -250.00 GHS
+
+2026-09-18 ! "ECG"
+  reference: "SYN-MTN-023"
+  Assets:Wallet  -220.00 GHS
+  Equity:Unclassified  220.00 GHS
+
+2026-09-22 ! "Neighbourhood Cafe"
+  reference: "SYN-MTN-024"
+  Assets:Wallet  -85.00 GHS
+  Equity:Unclassified  85.00 GHS
+
+2026-09-23 balance Assets:Wallet 5266.25 GHS

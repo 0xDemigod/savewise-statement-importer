@@ -1,0 +1,8 @@
+{
+  "name": "savewise-beancount-demo",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {"test": "node --test verify.test.mjs"},
+  "dependencies": {"@ericjunior1/statement-importer": "0.3.0"}
+}

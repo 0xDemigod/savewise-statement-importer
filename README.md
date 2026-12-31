@@ -12,6 +12,8 @@ Rebuild the static site with `npm ci` and `npm run build:web`. Serve `docs/` loc
 
 Browser bundlers can import `importCsv`, `auditRunningBalances` and `toActualCsv` from `@ericjunior1/statement-importer/csv` without loading the PDF reader. The CLI and PDF instructions below use Node.js.
 
+Try the [Beancount example](examples/beancount/) to turn synthetic MTN and Telecel wallet statements into reviewable double-entry journals with closing balance assertions.
+
 ## Run from source
 
 ```sh
