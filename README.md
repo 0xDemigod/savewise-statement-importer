@@ -2,6 +2,12 @@
 
 A TypeScript library and CLI that normalize bank and mobile-money statements from CSV or text PDFs. Parsing runs locally on Node.js 22 or later. The importer does not need a database, API key, or connection to SaveWise.
 
+## Ghana wallet CSV examples
+
+[Try two synthetic imports in Actual Budget and Actual Bench](examples/momo-lens/README.md). Version 0.3.0 recognizes the complete example headers, optionally after one matching wallet title. MTN-style Amount is signed and excludes separate Fees and Tax. Telecel-style Withdrawn is a debit of either sign and only completed transactions are accepted. Inspect the source before relying on these assumptions. An explicit mapping bypasses these presets. Other layouts still use the generic importer.
+
+Browser bundlers can import `importCsv`, `auditRunningBalances` and `toActualCsv` from `@ericjunior1/statement-importer/csv` without loading the PDF reader. The CLI and PDF instructions below use Node.js.
+
 ## Run from source
 
 ```sh
@@ -11,7 +17,7 @@ node dist/cli.js examples/mobile-money.csv
 node dist/cli.js examples/mobile-money.csv --format csv
 ```
 
-To install a local build, run `npm pack`, then `npm install -g ./ericjunior1-statement-importer-0.2.0.tgz`. The installed command is `statement-importer`.
+To install a local build, run `npm pack`, then `npm install -g ./ericjunior1-statement-importer-0.3.0.tgz`. The installed command is `statement-importer`.
 
 ## Use from TypeScript
 

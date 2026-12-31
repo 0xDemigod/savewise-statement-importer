@@ -1,7 +1,8 @@
 import { extractTextItems, getDocumentProxy } from "unpdf";
 import { tableFromPdfWords, type PdfTable } from "./pdf-table.js";
 
-export const MAX_STATEMENT_BYTES = 20 * 1024 * 1024;
+import { MAX_STATEMENT_BYTES } from "./limits.js";
+export { MAX_STATEMENT_BYTES };
 export const MAX_PDF_PAGES = 60;
 
 export async function readPdfStatement(bytes: Uint8Array, password?: string): Promise<PdfTable> {

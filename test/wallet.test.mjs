@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { importCsv, auditRunningBalances, toActualCsv } from "@ericjunior1/statement-importer/csv";
+const fixture = name => readFileSync(new URL("../examples/momo-lens/" + name + "-synthetic.csv", import.meta.url), "utf8");
+const mtn = fixture("mtn"), tel = fixture("telecel");
+for (const [text, count, net] of [[mtn,24,526625n],[tel,8,80850n]]) {
+  test("reconciles all " + count + " synthetic transfers with or without title", () => {
+    for (const input of [text, text.slice(text.indexOf("\n") + 1)]) {
+      const r = importCsv(input);
+      assert.deepEqual(r.errors, []);
+      assert.equal(r.parsed.length, count);
+      assert.equal(r.parsed.reduce((sum,row) => sum + row.signedAmountMinor,0n),net);
+      assert.equal(auditRunningBalances(r.parsed).status,"balanced");
+      assert.equal(toActualCsv(r).trim().split("\n").length, count + 1);
+    }
+  });
+}
+test("preserves raw withdrawals, scale and reference while deducting separate charges once", () => {
+  const row = importCsv(tel).parsed[1];
+  assert.equal(row.signedAmountMinor,-20000n);
+  assert.equal(row.raw[6],"-200");
+  assert.equal(row.reference,"SYN-TEL-002");
+  assert.equal(importCsv(tel.replace(",-200,",",200,")).parsed[1].signedAmountMinor,-20000n);
+  assert.equal(importCsv(mtn).parsed[1].signedAmountMinor,-45300n);
+  assert.equal(importCsv(mtn.replace("3.00,0.00,2747","3.00,0.20,2747")).parsed[1].signedAmountMinor,-45320n);
+});
+test("bad rows stop Actual exports", () => {
+  for (const text of [tel.replace("Completed","Failed"),tel.replace(",0,-200,",",3,-200,"),
+    mtn.replace(",3.00,0.00,",",oops,0.00,"),mtn.replace(",2747.00,",",missing,")]) {
+    const result = importCsv(text);
+    assert.equal(result.errors.length,1);
+    assert.throws(()=>toActualCsv(result));
+  }
+  assert.throws(()=>importCsv(mtn.replace("MTN MoMo Ghana","Telecel Cash")),/disagree/);
+});
