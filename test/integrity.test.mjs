@@ -107,3 +107,22 @@ test("CLI accepts an explicit month-first date format", () => {
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).transactions[0].localDate, "2026-02-01");
 });
+
+test("CLI keeps both payments in the headerless quickstart", () => {
+  const mapping = fileURLToPath(new URL("../examples/mapping.json", import.meta.url));
+  const result = cli("../examples/headerless.csv", "--no-header", "--mapping", mapping);
+  assert.equal(result.status, 0, result.stderr);
+  const { transactions, errors } = JSON.parse(result.stdout);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(transactions.map(row => [row.reference, row.localDate, row.signedAmountMinor]), [
+    ["DEMO-001", "2026-04-03", "-1250"],
+    ["DEMO-002", "2026-04-04", "200"],
+  ]);
+});
+
+test("CLI rejects headerless CSV without a mapping before writing transactions", () => {
+  const result = cli("../examples/headerless.csv", "--no-header");
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Headerless CSV requires an explicit mapping/);
+  assert.equal(result.stdout, "");
+});
