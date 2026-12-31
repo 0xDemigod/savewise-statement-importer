@@ -26,13 +26,16 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test test/*.test.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "build:web": "esbuild web/app.js --bundle --minify --loader:.csv=text --outfile=docs/converter.js"
   },
   "dependencies": {
     "unpdf": "1.8.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "esbuild": "^0.25.12",
+    "fflate": "^0.8.4",
     "typescript": "^5.9.3"
   },
   "repository": {

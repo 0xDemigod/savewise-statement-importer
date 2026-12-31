@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'"
+    />
+    <title>SaveWise · Statement converter</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="converter.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#0b594d" />
+          <path
+            d="M9 13l9-5 9 5-9 5zM9 19l9 5 9-5M9 25l9 5 9-5"
+            fill="none"
+            stroke="#c4f4ce"
+            stroke-width="2.5"
+            stroke-linejoin="round"
+          /></svg
+        >SaveWise</strong
+      ><button id="help">How it works</button>
+    </header>
+    <main>
+      <section id="start">
+        <div class="lead">
+          <span class="eyebrow">STATEMENT CONVERTER</span>
+          <h1>Make your statement<br /><em>work for you.</em></h1>
+          <p>
+            Turn a bank or mobile money statement into a clean spreadsheet.
+            Review the numbers before you export.
+          </p>
+        </div>
+        <div id="drop">
+          <svg viewBox="0 0 180 114" width="161" aria-hidden="true">
+            <ellipse cx="90" cy="103" rx="65" ry="6" fill="#cedfd4" />
+            <path d="M23 42Q23 35 31 35H68L79 45H150V98H23Z" fill="#146055" />
+            <g transform="rotate(-8 91 55)">
+              <rect
+                x="52"
+                y="7"
+                width="77"
+                height="87"
+                rx="5"
+                fill="#fffef9"
+                stroke="#276459"
+                stroke-width="2"
+              />
+              <path
+                d="M64 23h26M64 34h52M64 44h29m9 0h14M64 54h29m9 0h14"
+                stroke="#73aa99"
+                stroke-width="4"
+              />
+              <circle cx="111" cy="22" r="6" fill="#ebb460" />
+            </g>
+            <path
+              d="M22 97L15 61Q14 56 20 56H72L83 64H157Q162 64 160 71L151 99Q150 102 145 102H29Q23 102 22 97Z"
+              fill="#91d5b9"
+              stroke="#155e51"
+              stroke-width="2"
+            />
+            <circle
+              cx="130"
+              cy="83"
+              r="21"
+              fill="#f9c66e"
+              stroke="#175549"
+              stroke-width="2"
+            />
+            <path
+              d="M130 93V73m-9 9 9-9 9 9"
+              fill="none"
+              stroke="#16463d"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+          </svg>
+          <h2>Drop your statement here</h2>
+          <p>CSV or text PDF · Up to 20 MB and 60 pages</p>
+          <button class="primary" id="choose">
+            Choose a file <span>↑</span></button
+          ><input id="file" type="file" accept=".pdf,.csv" hidden />
+          <div id="samples">
+            Try a sample <button id="mtn">MTN MoMo</button>
+            <button id="tel">Telecel Cash</button>
+          </div>
+        </div>
+        <p class="note">
+          ⌂ &nbsp; Processed on this device. Your file stays in your browser.
+        </p>
+      </section>
+      <section id="review" hidden>
+        <div class="bar">
+          <div>
+            <span class="eyebrow">REVIEW IMPORT</span>
+            <h2 id="filename"></h2>
+          </div>
+          <button id="reset">Clear file ×</button>
+        </div>
+        <form hidden id="unlock">
+          <label
+            >PDF password <input type="password" id="pw" autocomplete="off"
+          /></label>
+          <button class="primary">Unlock</button>
+        </form>
+        <details id="mapper">
+          <summary>Check or change column mapping</summary>
+          <p id="sample"></p>
+          <div id="columns"></div>
+          <p>
+            Manual mapping reads the values as supplied and skips wallet fee
+            calculations. Use a signed amount or separate debit and credit
+            columns.
+          </p>
+          <button id="apply">Apply mapping</button>
+          <button id="auto">Restore automatic mapping</button>
+        </details>
+        <div id="result" hidden>
+          <div id="totals"></div>
+          <p id="audit"></p>
+          <div class="bar">
+            <label
+              >Export format
+              <select id="format">
+                <option value="actual">Actual Budget CSV</option>
+                <option value="csv">CSV with balances</option>
+                <option value="xlsx">Excel workbook</option>
+                <option value="json">JSON</option>
+                <option value="firefly">Firefly III CSV</option>
+              </select></label
+            ><button class="primary" id="download">Download ↓</button>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Reference</th>
+                  <th>Amount</th>
+                  <th>Balance</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div id="pages" class="bar">
+            <button id="prev">← Previous</button><span id="count"></span
+            ><button id="next">Next →</button>
+          </div>
+        </div>
+      </section>
+      <p role="alert" id="message"></p>
+      <dialog id="guide">
+        <button id="close">Close ×</button>
+        <h2>How it works</h2>
+        <p>
+          Choose a UTF-8 comma-separated file with headers or a PDF with
+          selectable text. Scans need OCR elsewhere. Use the sample buttons to
+          explore invented Ghana wallet transactions.
+        </p>
+        <p>
+          Check dates, signs and fees. Ambiguous slash dates default to day
+          first. On unfamiliar layouts, map the original columns yourself. Fix
+          rejected rows in the source and reopen it.
+        </p>
+        <p>
+          MTN sample fees and taxes are deducted once. Telecel withdrawals are
+          debits. Both layouts are provisional. Balance checks compare adjacent
+          transactions only. Confirm the opening balance yourself.
+        </p>
+        <p>
+          For Actual, map Description to Payee. For Firefly III, select the
+          target account in its importer and map the signed Amount. Confirm the
+          preview before posting. Currency is unchanged.
+        </p>
+        <p>
+          SaveWise uses no analytics or remote file service. Clear the file or
+          close this tab to end the session. Downloaded files remain on your
+          device.
+        </p>
+      </dialog>
+    </main>
+    <footer>
+      SaveWise &nbsp; / &nbsp; Open source
+      <a
+        href="https://github.com/EricJunior1/savewise-statement-importer"
+        rel="noreferrer"
+        >View source ↗</a
+      >
+    </footer>
+  </body>
+</html>
