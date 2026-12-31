@@ -86,3 +86,7 @@ This check needs at least two transactions and a running balance for each. It ch
 - PDF extraction is heuristic and works on embedded text tables. If a detected transaction header changes across pages, the import stops so amounts stay mapped to the correct columns. For scans or unsupported layouts, use the provider's CSV export. The importer does not perform OCR.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for fixture and test guidance. Licensed under the [MIT License](LICENSE).
+
+## Contribute
+
+[Run a two-row example and find a first issue](CONTRIBUTING.md). Please use fictional financial records in all reports and tests.
