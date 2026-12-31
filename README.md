@@ -14,6 +14,8 @@ Browser bundlers can import `importCsv`, `auditRunningBalances` and `toActualCsv
 
 Try the [Beancount example](examples/beancount/) to turn synthetic MTN and Telecel wallet statements into reviewable double-entry journals with closing balance assertions.
 
+[Preview wallet credits for ReceiptOps](examples/receiptops/) and check how unmatched payments appear in its reconciliation view using fictional records.
+
 ## Run from source
 
 ```sh
