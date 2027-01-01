@@ -156,6 +156,7 @@ function parseSigned(value: string): bigint {
 
 function parseSplit(value: string, expected: "dr" | "cr"): bigint {
   const { v, marker } = cleanAmount(value);
+  if (!value.trim()) return 0n;
   if (marker && marker !== expected) {
     throw new MoneyParseError(expected === "dr"
       ? "Debit column has a CR marker; review the transaction direction"
@@ -222,12 +223,12 @@ export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = 
         }
         signed = parseSigned(raw[mapping.amount] ?? "");
       } else {
-        const debit = (raw[mapping.debit ?? -1] ?? "").trim();
-        const credit = (raw[mapping.credit ?? -1] ?? "").trim();
-        const debitMinor = debit ? parseSplit(debit, "dr") : 0n;
-        const creditMinor = credit ? parseSplit(credit, "cr") : 0n;
+        const debit = raw[mapping.debit ?? -1] ?? "";
+        const credit = raw[mapping.credit ?? -1] ?? "";
+        const debitMinor = parseSplit(debit, "dr");
+        const creditMinor = parseSplit(credit, "cr");
         if (debitMinor && creditMinor) return errors.push({ rowNumber, message: "Row has both debit and credit values", raw });
-        if (!debit && !credit) return errors.push({ rowNumber, message: "Row has no amount", raw });
+        if (!debit.trim() && !credit.trim()) return errors.push({ rowNumber, message: "Row has no amount", raw });
         signed = creditMinor - debitMinor;
       }
     } catch (e) {

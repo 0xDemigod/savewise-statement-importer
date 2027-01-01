@@ -208,6 +208,48 @@ test("split amounts validate groups on both debit and credit", () => {
   assert.deepEqual(result.errors.map(row => row.rowNumber), [3, 4]);
 });
 
+test("split amount cells reject raw CR and LF before trimming", () => {
+  for (const invalid of ["10\n", "10\r", "\n10", "\r10", "10\r\n", "\n", " \r\n "]) {
+    for (const [debit, credit] of [[invalid, "10"], ["10", invalid], [invalid, "0"], ["0", invalid]]) {
+      const csv = `Date,Description,Debit,Credit\n2027-01-01,Demo,"${debit}","${credit}"`;
+      const result = importCsv(csv);
+      assert.deepEqual(result.parsed, []);
+      assert.deepEqual(result.errors.map(row => row.message), ["Amount must be on one line"]);
+      assert.deepEqual(result.errors[0].raw, ["2027-01-01", "Demo", debit, credit]);
+    }
+  }
+  const signed = importCsv('Date,Description,Amount\n2027-01-01,Demo,"10\n"');
+  assert.deepEqual(signed.errors.map(row => row.message), ["Amount must be on one line"]);
+});
+
+test("split amounts retain ordinary spaces, empty opposite fields and multiline descriptions", () => {
+  const csv = 'Date,Description,Debit,Credit\n2027-01-01,"Demo\nline"," 10 ",\n2027-01-02,Demo,"  "," 12 "';
+  const result = importCsv(csv);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.parsed.map(row => [row.localDate, row.description, row.signedAmountMinor]), [
+    ["2027-01-01", "Demo\nline", -1000n],
+    ["2027-01-02", "Demo", 1200n],
+  ]);
+  assert.equal(importCsv("Date,Description,Debit,Credit\n2027-01-01,Demo, , ").errors[0].message, "Row has no amount");
+});
+
+test("CLI rejects multiline split amount fields and refuses strict partial export", () => {
+  const input = fixture("split-linebreak.csv");
+  const result = cli(input);
+  assert.equal(result.status, 2, result.stderr);
+  const { transactions, errors } = JSON.parse(result.stdout);
+  assert.deepEqual(transactions.map(row => [row.rowNumber, row.localDate, row.description, row.signedAmountMinor]), [
+    [1, "2027-01-01", "Demo\nline", "-1200"],
+  ]);
+  assert.deepEqual(errors, [
+    { rowNumber: 2, message: "Amount must be on one line" },
+    { rowNumber: 3, message: "Amount must be on one line" },
+  ]);
+  const strict = cli(input, "--format", "actual-csv");
+  assert.equal(strict.status, 2, strict.stderr);
+  assert.equal(strict.stdout, "");
+});
+
 test("Value Date does not displace Amount or a standalone Value column", () => {
   for (const header of ["Value Date,Description,Amount", "Value Date,Description,Value"]) {
     const result = importCsv(header + "\n2026-04-02,Demo,88");
