@@ -68,6 +68,34 @@ test("CLI JSON date errors omit raw date values and preserve valid transactions"
   assert.ok(!strict.stderr.includes("PRIVATE-DEMO"));
 });
 
+test("missing signed amounts are distinct from explicit zero in an ordinary statement", async () => {
+  const result = importCsv(await readFile(fixture("missing-signed-amount.csv"), "utf8"));
+  assert.equal(result.derivedAmounts, false);
+  assert.deepEqual(result.errors.map(({ rowNumber, message }) => [rowNumber, message]), [
+    [1, "Missing signed amount"], [2, "Missing signed amount"], [3, "Missing signed amount"],
+    [4, "Amount is zero"],
+  ]);
+  assert.deepEqual(result.parsed.map(row => [row.rowNumber, row.localDate, row.signedAmountMinor]), [
+    [5, "2026-04-06", 1234n], [6, "2026-04-07", -567n],
+  ]);
+});
+
+test("CLI diagnoses missing signed amounts and refuses strict partial exports", () => {
+  const result = cli(fixture("missing-signed-amount.csv"));
+  assert.equal(result.status, 2, result.stderr);
+  const { transactions, errors } = JSON.parse(result.stdout);
+  assert.deepEqual(errors, [
+    { rowNumber: 1, message: "Missing signed amount" },
+    { rowNumber: 2, message: "Missing signed amount" },
+    { rowNumber: 3, message: "Missing signed amount" },
+    { rowNumber: 4, message: "Amount is zero" },
+  ]);
+  assert.deepEqual(transactions.map(row => row.signedAmountMinor), ["1234", "-567"]);
+  const strict = cli(fixture("missing-signed-amount.csv"), "--format", "actual-csv");
+  assert.equal(strict.status, 2, strict.stderr);
+  assert.equal(strict.stdout, "");
+});
+
 test("signed amounts allow grouped thousands but not split digits or lines", () => {
   const valid = ["  GHS 1 234.56  ", "GH₵ 1 234.56 DR", "(1 234.56)", "1 234 567.89"];
   const invalid = ["1 2.50", "1\n2.50", "1\r2.50", "1 234.5 6", "12 34 567.89", "1 234,567.89"];

@@ -1,0 +1,7 @@
+Date,Description,Amount
+2026-04-02,Blank,
+2026-04-03,Whitespace,"   "
+2026-04-04,Short
+2026-04-05,Zero,0
+2026-04-06,Deposit,12.34
+2026-04-07,Payment,-5.67
