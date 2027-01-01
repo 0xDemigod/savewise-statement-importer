@@ -158,6 +158,8 @@ The library equivalent is `toActualCsv(result)`. Both entry points refuse to cre
 
 Use `--verify-balances` to require that each consecutive transaction reconciles with the previous reported balance. Any rejected row or failed or inconclusive balance check leaves stdout empty. Dates determine the direction when they are in chronological order. If the direction is unclear, supply `--balance-order oldest-first` or `--balance-order newest-first` with the verification flag. The library exposes `auditRunningBalances(result.parsed, { order })` for callers that want the checked transition count, unmatched balances and row numbers. Review `result.errors` alongside that report.
 
+In JavaScript, omit `order` to infer the direction or pass `null` for an inconclusive audit. Explicit orders must be `"oldest-first"` or `"newest-first"`. Other values such as `"oldest"` throw a `TypeError`.
+
 This check needs at least two transactions and a running balance for each. It checks transitions between reported balances without verifying the balance before the first row or proving the source statement is complete.
 
 ## CLI output and limits

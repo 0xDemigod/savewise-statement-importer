@@ -18,6 +18,22 @@ const cli = (fixture, ...args) => spawnSync(process.execPath, [
   ...args,
 ], { encoding: "utf8" });
 
+test("balance audits reject invalid orders and distinguish null from inference", () => {
+  const { parsed } = fromRows(first, second, third);
+  for (const order of ["", "oldest", "newest-first ", false, 0]) {
+    assert.throws(() => auditRunningBalances(parsed, { order }), {
+      name: "TypeError", message: /order.*oldest-first.*newest-first.*null/i,
+    });
+  }
+  const forward = auditRunningBalances(parsed, { order: "oldest-first" });
+  assert.equal(forward.status, "balanced");
+  assert.deepEqual(auditRunningBalances(parsed), forward);
+  assert.equal(auditRunningBalances(fromRows(third, second, first).parsed, { order: "newest-first" }).status, "balanced");
+  const unknown = auditRunningBalances(parsed, { order: null });
+  assert.equal(unknown.status, "inconclusive");
+  assert.equal(unknown.checkedTransitions, 0);
+});
+
 test("audit verifies exact balances in ascending and descending file order", () => {
   const forward = auditRunningBalances(fromRows(first, second, third).parsed);
   assert.deepEqual(forward, {
