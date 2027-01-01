@@ -6,7 +6,7 @@ A TypeScript library and CLI that normalize bank and mobile-money statements fro
 
 ## Install and try it
 
-SaveWise 0.3.7 improves automatic Reference and Balance selection, checks MTN withdrawals after charges and reports unknown CLI mapping keys. Actual CSV export stops if Description or Reference contains a NUL character. Install the [npm package](https://www.npmjs.com/package/@ericjunior1/statement-importer) in a Node.js 22 or newer project.
+SaveWise 0.3.8 skips tax and discount adjustments when detecting payment amounts and ignores Date of Birth when choosing the transaction date. It rejects descriptions containing only word joiners. The CLI rejects empty mapping paths and conflicting date formats. Install the [npm package](https://www.npmjs.com/package/@ericjunior1/statement-importer) in a Node.js 22 or newer project.
 
 ```sh
 npm install @ericjunior1/statement-importer
@@ -27,7 +27,7 @@ npx statement-importer wallet.csv --verify-balances --format actual-csv
 
 The two signed amounts are `100.00` and `-10.50`. The second row shows a transfer of 10.00, but the wallet balance fell by 10.50. SaveWise includes the extra 0.50 in the movement. Check the opening amount separately.
 
-**Check the mapping before importing.** In 0.3.7, headings such as [Credit Score or Debit Limit](https://github.com/EricJunior1/savewise-statement-importer/issues/30) can override Amount. [Repeated before or after balances](https://github.com/EricJunior1/savewise-statement-importer/issues/31) can also change the sign of a transaction. Use an [explicit mapping](#column-mapping) for a trusted signed amount or clean up ambiguous headings first.
+**Check the mapping before importing.** In 0.3.8, headings such as [Credit Score or Debit Limit](https://github.com/EricJunior1/savewise-statement-importer/issues/30) can override Amount. [Repeated before or after balances](https://github.com/EricJunior1/savewise-statement-importer/issues/31) can also change the sign of a transaction. Use an [explicit mapping](#column-mapping) for a trusted signed amount or clean up ambiguous headings first.
 
 ## Ghana wallet CSV examples
 
@@ -190,6 +190,8 @@ To see how a strict export handles the same rejected row, run `node dist/cli.js 
 Browse [unassigned starter issues](https://github.com/EricJunior1/savewise-statement-importer/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22). Check for an existing claim or pull request and leave a short comment with your approach. Include a regression test with your fix.
 
 ## Contributors
+
+Thanks to [@0xDemigod](https://github.com/0xDemigod), [@amshivang](https://github.com/amshivang), [@adamarfaoui](https://github.com/adamarfaoui), [@Murtuza-Chawala](https://github.com/Murtuza-Chawala), [@shubham17290](https://github.com/shubham17290) for the six pull requests in v0.3.8.
 
 Thanks to [@0xDemigod](https://github.com/0xDemigod), [@adamarfaoui](https://github.com/adamarfaoui), [@Aditya27-02](https://github.com/Aditya27-02), [@ds0008](https://github.com/ds0008), [@joshuajireh135](https://github.com/joshuajireh135), [@Murtuza-Chawala](https://github.com/Murtuza-Chawala) for the 8 pull requests in v0.3.7.
 
