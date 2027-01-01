@@ -622,14 +622,31 @@ test("split amounts reject markers for the opposite column", () => {
   assert.throws(() => toActualCsv(result), /requires every source row/);
 });
 
-test("transaction direction checks leave balance columns alone", () => {
-  const stated = importCsv("Date,Description,Amount,Balance\n2026-04-02,Demo,-50,-100.00 CR");
-  assert.deepEqual(stated.errors, []);
-  assert.equal(stated.parsed[0].balanceMinor, -10000n);
+test("conflicting balance markers leave the transaction available without a running balance", () => {
+  const result = importCsv([
+    "Date,Description,Amount,Balance",
+    "2026-04-01,Demo,10,-90CR",
+    "2026-04-02,Demo,-10,+90DR",
+    "2026-04-03,Demo,10,-90DR",
+    "2026-04-04,Demo,180,+90CR",
+  ].join("\n"));
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.parsed.map(row => [row.signedAmountMinor, row.balanceMinor]), [
+    [1000n, null], [-1000n, null], [1000n, -9000n], [18000n, 9000n],
+  ]);
+});
 
-  const derived = importCsv("Date,Description,Balance Before,Balance After\n2026-04-02,Demo,-100.00 CR,-150.00");
-  assert.deepEqual(derived.errors, []);
-  assert.equal(derived.parsed[0].signedAmountMinor, -5000n);
+test("derived amounts require consistent signs on both balances", () => {
+  const result = importCsv([
+    "Date,Description,Balance Before,Balance After",
+    "2026-04-01,Demo,-100.00 CR,-150.00",
+    "2026-04-02,Demo,-150.00,+90DR",
+    "2026-04-03,Demo,-90DR,-100.00 DR",
+  ].join("\n"));
+  assert.deepEqual(result.errors.map(row => row.message), [
+    "Invalid balance before transaction", "Invalid balance after transaction",
+  ]);
+  assert.deepEqual(result.parsed.map(row => row.signedAmountMinor), [-1000n]);
 });
 
 test("duplicate split headings require an explicit choice without exposing row data", () => {
