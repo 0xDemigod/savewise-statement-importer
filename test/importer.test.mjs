@@ -731,6 +731,10 @@ test("rejects zero-width-space-only descriptions while preserving emoji joiners 
     'Date,Description,Amount\n2026-04-01," \u200b\t\n ",10',
     "Date,Description,Amount\n2026-04-01,\0\u200b ,10",
     'Date,Description,Amount\n2026-04-01,"\0\u200b ",10',
+    "Date,Description,Amount\n2026-04-01,\u2060,10",
+    'Date,Description,Amount\n2026-04-01,"\u2060\u2060",10',
+    "Date,Description,Amount\n2026-04-01, \u2060\t ,10",
+    'Date,Description,Amount\n2026-04-01," \u2060\u200b ",10',
   ];
   for (const csv of cases) {
     const res = importCsv(csv);
@@ -743,9 +747,9 @@ test("rejects zero-width-space-only descriptions while preserving emoji joiners 
     assert.throws(() => toActualCsv(res), /every source row to pass/);
   }
   const family = "👩\u200d👩\u200d👧";
-  const ok = importCsv(`Date,Description,Amount\n2026-04-01,"${family} Gift",10\n2026-04-02,"Café\u200bNotes",15`);
+  const ok = importCsv(`Date,Description,Amount\n2026-04-01,"${family} Gift",10\n2026-04-02,"Café\u200bNotes",15\n2026-04-03,"Café\u2060Notes",20`);
   assert.equal(ok.errors.length, 0);
-  assert.deepEqual(ok.parsed.map((r) => r.description), [`${family} Gift`, "Café\u200bNotes"]);
+  assert.deepEqual(ok.parsed.map((r) => r.description), [`${family} Gift`, "Café\u200bNotes", "Café\u2060Notes"]);
   const exported = toActualCsv(ok);
   assert.ok(exported.includes(`${family} Gift`));
   assert.ok(exported.includes("Café\u200bNotes"));
