@@ -123,7 +123,8 @@ async function main(): Promise<void> {
     if (values.mapping === "") {
       throw new Error("--mapping requires a non-empty file path.");
     }
-    const rawMapping = await readFile(values.mapping, "utf8");
+    // Some editors save UTF-8 with a leading BOM, which JSON.parse rejects.
+    const rawMapping = (await readFile(values.mapping, "utf8")).replace(/^\uFEFF/, "");
     let configuration: unknown;
     try {
       configuration = JSON.parse(rawMapping);
