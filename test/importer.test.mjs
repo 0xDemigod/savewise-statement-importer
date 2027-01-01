@@ -1011,6 +1011,23 @@ test("an exact Description wins over Payment Details in either order", () => {
   }
 });
 
+test("soft hyphens alone do not count as a description but remain in meaningful text", () => {
+  const read = description => importCsv(`Date,Description,Amount\n2027-01-01,"${description}",10`);
+  for (const description of ["\u00ad", " \u00ad \u00ad "]) {
+    const result = read(description);
+    assert.equal(result.parsed.length, 0);
+    assert.equal(result.errors[0].message, "Missing description");
+    assert.equal(result.errors[0].raw[1], description);
+    assert.throws(() => toActualCsv(result), /every source row to pass/);
+  }
+
+  const word = "Book\u00adshop";
+  const result = read(word);
+  assert.equal(result.parsed[0].description, word);
+  assert.equal(result.parsed[0].raw[1], word);
+  assert.ok(toActualCsv(result).includes(word));
+});
+
 test("rejects zero-width-space-only descriptions while preserving emoji joiners and Unicode", () => {
   const cases = [
     "Date,Description,Amount\n2026-04-01,\u200b,10",
