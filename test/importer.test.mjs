@@ -468,6 +468,65 @@ test("explicit amount mapping preserves the reported amount instead of deriving 
     [localDate, signedAmountMinor, balanceMinor]), [["2026-04-01", 3500n, 2100n]]);
 });
 
+test("case-insensitive signed amount headings do not trigger balance derivation", () => {
+  for (const heading of ["signed amount", "SIGNED AMOUNT", "sIgNeD aMoUnT", " Signed amount ", "Signed amount"]) {
+    const csv = `Date,Description,${heading},Balance Before,Balance After\n2026-01-01,Demo,30,40,20`;
+    const rows = parseCsv(csv);
+    assert.equal(withSignedAmount(rows), rows);
+    assert.equal(withSignedAmount(rows, { inferBalanceGaps: true }), rows);
+    const result = importCsv(csv);
+    assert.equal(result.derivedAmounts, false);
+    assert.equal(result.mapping.amount, 2);
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(result.parsed.map(row => [row.localDate, row.signedAmountMinor, row.balanceMinor, row.raw]), [
+      ["2026-01-01", 3000n, 2000n, rows[1]],
+    ]);
+  }
+});
+
+test("genuine balance derivation and explicit mappings retain their behavior", () => {
+  const csv = "Date,Description,Amount,Balance Before,Balance After\n2026-01-01,Demo,30,40,20";
+  const derived = importCsv(csv);
+  assert.equal(derived.derivedAmounts, true);
+  assert.equal(derived.mapping.amount, 5);
+  assert.deepEqual(derived.errors, []);
+  assert.equal(derived.parsed[0].signedAmountMinor, -2000n);
+  const explicit = importCsv(csv.replace(",Amount,", ",signed amount,"), {
+    mapping: { date: 0, description: 1, amount: 2, balance: 4, dateFormat: "YYYY-MM-DD" },
+  });
+  assert.equal(explicit.derivedAmounts, false);
+  assert.deepEqual(explicit.errors, []);
+  assert.equal(explicit.parsed[0].signedAmountMinor, 3000n);
+  assert.equal(explicit.parsed[0].balanceMinor, 2000n);
+});
+
+test("invalid supplied signed amounts cannot fall back to a balance movement", () => {
+  const csv = [
+    "Date,Description,signed amount,Balance Before,Balance After",
+    "2026-01-01,Demo,,40,20",
+    "2026-01-02,Demo,not-money,20,10",
+    "2026-01-03,Demo,0,10,5",
+  ].join("\n");
+  const result = importCsv(csv);
+  assert.equal(result.derivedAmounts, false);
+  assert.deepEqual(result.parsed, []);
+  assert.deepEqual(result.errors.map(row => row.rowNumber), [1, 2, 3]);
+  assert.equal(result.errors[0].message, "Missing signed amount");
+  assert.match(result.errors[1].message, /Use digits/);
+  assert.equal(result.errors[2].message, "Amount is zero");
+});
+
+test("CLI JSON does not label a supplied signed amount as derived", () => {
+  const result = cli(fixture("signed-amount-heading.csv"));
+  assert.equal(result.status, 0, result.stderr);
+  const { derivedAmounts, transactions, errors } = JSON.parse(result.stdout);
+  assert.equal(derivedAmounts, false);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(transactions.map(row => [row.localDate, row.signedAmountMinor, row.balanceMinor]), [
+    ["2026-01-01", "3000", "2000"],
+  ]);
+});
+
 test("wallet gap inference is off unless requested, and derived cells preserve the header index", () => {
   const rows = [
     ["Date", "Description", "Amount", "Bal Before", "Bal After", "Reference"],

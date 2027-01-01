@@ -1,6 +1,7 @@
 import { minorToDecimalString, MoneyParseError, parseAmountToMinor } from "./money.js";
 
 export const SIGNED_AMOUNT_HEADER = "Signed amount";
+const SIGNED_AMOUNT_PATTERN = new RegExp(`^${SIGNED_AMOUNT_HEADER}$`, "i");
 
 export interface CsvParseOptions {
   /** Field separator outside quoted values. Defaults to a comma. */
@@ -290,7 +291,7 @@ export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } 
   if (rows.length === 0) return rows;
   const [header, ...input] = rows;
   const { before, after } = balanceColumns(header);
-  if (before < 0 || after < 0 || header.includes(SIGNED_AMOUNT_HEADER)) return rows;
+  if (before < 0 || after < 0 || findIn(header, SIGNED_AMOUNT_PATTERN) !== undefined) return rows;
   const body = input.map((row) => [
     ...header.map((_, i) => row[i] ?? ""),
     "",
@@ -395,7 +396,7 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
     const adjustment = /^(?:tax|discount)(?:[\s-]+(?:amount|value))?$/i.test(label);
     return dateColumns[i] || identifier || adjustment || /\bfees?\b/i.test(words) ? "" : normalizeAmountHeader(h);
   });
-  const signedAmount = findIn(amountHeaders, new RegExp(`^${SIGNED_AMOUNT_HEADER}$`, "i"));
+  const signedAmount = findIn(amountHeaders, SIGNED_AMOUNT_PATTERN);
   const debit = signedAmount === undefined ? findIn(amountHeaders, /^debit|withdraw|money out|paid out/i) : undefined;
   const credit = signedAmount === undefined ? findIn(amountHeaders, /^credit|deposit|lodg|money in|paid in/i) : undefined;
   const amount = signedAmount ?? (debit === undefined && credit === undefined && !hasDuplicateHeader(header, "amount")
