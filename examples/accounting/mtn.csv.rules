@@ -1,0 +1,6 @@
+skip 1
+fields date, description, amount, code
+date-format %Y-%m-%d
+account1 assets:mtn
+account2 equity:unclassified
+currency GHS
