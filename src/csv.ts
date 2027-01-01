@@ -365,12 +365,12 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
   const date = find(/^(transaction |txn |trans\.? |value |posting )?date$/i)
     ?? (firstDate === -1 ? undefined : firstDate);
   const description = find(/descr|narrat|details|particular|memo|remark/i, /^trans(action|\.)?\s*type$/i);
-  // A numeric card or deposit identifier is not a debit or credit.
+  // Exclude identifiers and fees when looking for the transaction amount.
   const amountHeaders = header.map((h, i) => {
     const words = h.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ");
     const identifier = /\b(?:id|number|no|ref|reference)\b/i.test(words)
       || /^(?:credit|debit)\s+card$/i.test(words.trim());
-    return dateColumns[i] || identifier ? "" : h;
+    return dateColumns[i] || identifier || /\bfees?\b/i.test(words) ? "" : h;
   });
   const signedAmount = findIn(amountHeaders, new RegExp(`^${SIGNED_AMOUNT_HEADER}$`, "i"));
   const debit = signedAmount === undefined ? findIn(amountHeaders, /^debit|withdraw|money out|paid out|^dr\.?$/i) : undefined;

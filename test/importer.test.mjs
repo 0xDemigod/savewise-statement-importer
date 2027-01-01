@@ -107,6 +107,28 @@ test("exact Amount takes priority over a Fee Amount column", () => {
   assert.equal(result.parsed[0].signedAmountMinor, 8800n);
 });
 
+test("Amount Paid wins over Fee Amount in either column order", () => {
+  for (const [columns, values, amount] of [
+    ["Fee Amount,Amount Paid", "1,36", 3],
+    ["Amount Paid,Fee Amount", "36,1", 2],
+  ]) {
+    const result = importCsv(`Date,Description,${columns}\n2026-04-02,Demo,${values}`);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.mapping.amount, amount);
+    assert.equal(result.parsed[0].localDate, "2026-04-02");
+    assert.equal(result.parsed[0].signedAmountMinor, 3600n);
+  }
+});
+
+test("fee columns require an explicit mapping when no transaction amount is present", () => {
+  for (const header of ["Fee Amount", "FEES_VALUE", "DebitFee"]) {
+    const csv = `Date,Description,${header}\n2026-04-02,Demo,1`;
+    assert.throws(() => importCsv(csv), /Provide a mapping/);
+    const mapping = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
+    assert.equal(importCsv(csv, { mapping }).parsed[0].signedAmountMinor, 100n);
+  }
+});
+
 test("duplicate Amount headers require an explicit column", () => {
   for (const columns of ["Amount,Amount", " amount ,AMOUNT"]) {
     const csv = `Date,Description,${columns}\n2026-04-02,Demo,10,90`;
