@@ -120,6 +120,13 @@ async function main(): Promise<void> {
     if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
       throw new Error("--mapping must contain a JSON object.");
     }
+    const allowedKeys = {
+      date: true, description: true, amount: true, debit: true, credit: true,
+      reference: true, balance: true, dateFormat: true,
+    } satisfies Record<keyof ColumnMapping, true>;
+    if (Object.keys(configuration).some((key) => !Object.hasOwn(allowedKeys, key))) {
+      throw new Error(`--mapping contains an unknown key. Allowed keys: ${Object.keys(allowedKeys).join(", ")}.`);
+    }
     mapping = configuration as ColumnMapping;
   }
 
