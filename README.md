@@ -6,7 +6,9 @@ A TypeScript library and CLI that normalize bank and mobile-money statements fro
 
 ## Install and try it
 
-SaveWise 0.3.11 rejects line breaks in debit and credit fields, MTN fees and tax, and Telecel withdrawals. The CLI accepts one initial UTF-8 BOM in mapping JSON. JavaScript callers now get an error for unsupported balance orders. Automatic mapping now keeps Unpaid Invoices separate from Paid In. Optional multiline balances cannot certify a running balance.
+SaveWise 0.3.12 adds explicit semicolon input for CSV files. Try `statement-importer payments.csv --delimiter ';'`. The CLI rejects conflicting repeated `--format` and `--mapping` options before opening files. JavaScript callers should pass a boolean for `hasHeader`. A description consisting only of soft hyphens is now flagged as missing.
+
+See the [accounting examples](examples/accounting/README.md) for GnuCash, hledger and Money Manager EX.
 
 ```sh
 npm install @ericjunior1/statement-importer
@@ -27,7 +29,7 @@ npx statement-importer wallet.csv --verify-balances --format actual-csv
 
 The two signed amounts are `100.00` and `-10.50`. The second row shows a transfer of 10.00, but the wallet balance fell by 10.50. SaveWise includes the extra 0.50 in the movement. Check the opening amount separately.
 
-**Check the mapping before importing.** In 0.3.11, headings such as [Credit Score or Debit Limit](https://github.com/EricJunior1/savewise-statement-importer/issues/30) can override Amount. [Repeated before or after balances](https://github.com/EricJunior1/savewise-statement-importer/issues/31) can also change the sign of a transaction. Use an [explicit mapping](#column-mapping) for a trusted signed amount or clean up ambiguous headings first.
+**Check the mapping before importing.** In 0.3.12, headings such as [Credit Score or Debit Limit](https://github.com/EricJunior1/savewise-statement-importer/issues/30) can override Amount. [Repeated before or after balances](https://github.com/EricJunior1/savewise-statement-importer/issues/31) can also change the sign of a transaction. Use an [explicit mapping](#column-mapping) for a trusted signed amount or clean up ambiguous headings first.
 
 ## Ghana wallet CSV examples
 
@@ -195,6 +197,8 @@ To see how a strict export handles the same rejected row, run `node dist/cli.js 
 Browse [unassigned starter issues](https://github.com/EricJunior1/savewise-statement-importer/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22). Check for an existing claim or pull request and leave a short comment with your approach. Include a regression test with your fix.
 
 ## Contributors
+
+Thanks to [@Imraanabdalla](https://github.com/Imraanabdalla) for CSV delimiters, soft hyphen handling and header validation, and [@sar-kaar](https://github.com/sar-kaar) for checking repeated CLI options.
 
 Thanks to [@sar-kaar](https://github.com/sar-kaar) for BOM support in mapping files and [@Murtuza-Chawala](https://github.com/Murtuza-Chawala) for validating single-line debit, credit and wallet amounts in v0.3.11. Thanks to [@Imraanabdalla](https://github.com/Imraanabdalla) for balance order validation.
 
