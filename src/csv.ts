@@ -372,8 +372,9 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
     ?? (firstDate === -1 ? undefined : firstDate);
   const description = descriptionColumn(header);
   // Exclude identifiers and fees when looking for the transaction amount.
+  const headingWords = header.map((h) => h.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " "));
   const amountHeaders = header.map((h, i) => {
-    const words = h.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ");
+    const words = headingWords[i];
     const identifier = /\b(?:id|number|no|ref|reference)\b/i.test(words)
       || /^(?:credit|debit)\s+card$/i.test(words.trim());
     return dateColumns[i] || identifier || /\bfees?\b/i.test(words) ? "" : h;
@@ -384,7 +385,7 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
   const amount = signedAmount ?? (debit === undefined && credit === undefined && !hasDuplicateHeader(header, "amount")
     ? findIn(amountHeaders, /^amount$/i, /amount/i, /^value$/i, /value/i)
     : undefined);
-  const reference = find(/ref|transaction id|txn id|receipt|^f_?id$/i);
+  const reference = findIn(headingWords, /\b(?:ref|reference|(?:transaction|txn)\s+id|receipt)\b|^f\s*id$/i);
   const balance = hasDuplicateHeader(header, "balance")
     ? undefined
     : find(/^(running |closing |book )?balance$/i, /bal(ance)?\.?\s*after/i, /balance/i);
