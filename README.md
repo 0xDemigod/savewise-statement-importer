@@ -151,7 +151,7 @@ statement-importer wallet.pdf --format actual-csv --verify-balances > actual-imp
 
 The export writes `Date`, `Description`, `Amount`, and `Reference`. Amounts are signed decimals in major units. In the receiving import screen, map Description to Payee and use the Amount column as-is. In Actual Bench, map Reference if you want to retain the transaction reference.
 
-The library equivalent is `toActualCsv(result)`. Both entry points refuse to create an Actual CSV if any rows were rejected.
+The library equivalent is `toActualCsv(result)`. Both entry points refuse to create an Actual CSV if any rows were rejected. If a Description or Reference contains a NUL character, export stops and identifies the field and data row so you can correct the source.
 
 ### Check running balances
 

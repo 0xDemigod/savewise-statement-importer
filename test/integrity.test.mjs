@@ -112,6 +112,19 @@ test("Actual CSV uses decimal units, escapes text, and rejects incomplete import
   assert.throws(() => toActualCsv(fromRows(first, second.replace("-7", "invalid"))), /requires every source row/);
 });
 
+test("Actual CSV rejects embedded NULs without exposing the affected text", () => {
+  const start = "Date,Description,Amount,Reference\n2026-04-01,Deposit,10,A\n";
+  const description = importCsv(start + "2026-04-02,Fi\0le,5,B");
+  const reference = importCsv(start + "2026-04-02,Transfer,5,De\0mo");
+  assert.throws(() => toActualCsv(description), { message: "Actual CSV cannot contain NUL. Check Description in data row 2." });
+  assert.throws(() => toActualCsv(reference), { message: "Actual CSV cannot contain NUL. Check Reference in data row 2." });
+});
+
+test("Actual CSV preserves Unicode and quoted line breaks in text fields", () => {
+  const result = importCsv('Date,Description,Amount,Reference\n2026-04-01,"Café\nKɔkɔɔ",10,"例\n42"');
+  assert.equal(toActualCsv(result), 'Date,Description,Amount,Reference\r\n2026-04-01,"Café\nKɔkɔɔ",10.00,"例\n42"\r\n');
+});
+
 test("strict CLI produces no stdout for rejected rows or unverifiable balances", () => {
   const partial = cli("./fixtures/partial.csv", "--format", "actual-csv");
   assert.equal(partial.status, 2);

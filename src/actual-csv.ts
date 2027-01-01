@@ -9,6 +9,15 @@ export function toActualCsv(result: Pick<ImportResult, "parsed" | "errors">): st
   }
   if (result.parsed.length === 0) throw new Error("Actual CSV requires at least one transaction.");
 
+  for (const row of result.parsed) {
+    if (row.description.includes("\0")) {
+      throw new Error(`Actual CSV cannot contain NUL. Check Description in data row ${row.rowNumber}.`);
+    }
+    if (row.reference?.includes("\0")) {
+      throw new Error(`Actual CSV cannot contain NUL. Check Reference in data row ${row.rowNumber}.`);
+    }
+  }
+
   return toCsv([
     ["Date", "Description", "Amount", "Reference"],
     ...result.parsed.map((row) => [
