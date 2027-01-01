@@ -121,7 +121,7 @@ function cleanAmount(value: string): { v: string; marker: "dr" | "cr" | null } {
   if (/[\r\n\v\f\u0085\u2028\u2029]/.test(value)) {
     throw new MoneyParseError("Amount must be on one line");
   }
-  let v = value.trim().replace(/^(GH₵|GHS|GHC|¢)/i, "").trimStart();
+  let v = value.trim().replace(/^(GH₵|GHS|GHC|¢)/i, "").trimStart().replace(/^\u2212/, "-");
   let marker: "dr" | "cr" | null = null;
   const m = /^(.*?)(DR|CR)\.?$/i.exec(v);
   if (m) {

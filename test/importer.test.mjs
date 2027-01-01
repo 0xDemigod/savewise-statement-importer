@@ -673,6 +673,56 @@ test("signed amounts reject conflicting credit and debit markers", () => {
   assert.throws(() => toActualCsv(result), /requires every source row/);
 });
 
+test("a single leading Unicode minus parses as negative without rewriting descriptions", () => {
+  const amounts = ["−12", "-12", "−12 DR", "GHS −1 234.56 DR", " − 12 "];
+  const csv = ["Date,Description,Amount", ...amounts.map(amount => `2026-01-01,Demo − label,${amount}`)].join("\n");
+  const result = importCsv(csv);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.parsed.map(row => [row.localDate, row.signedAmountMinor, row.description]), [
+    ["2026-01-01", -1200n, "Demo − label"],
+    ["2026-01-01", -1200n, "Demo − label"],
+    ["2026-01-01", -1200n, "Demo − label"],
+    ["2026-01-01", -123456n, "Demo − label"],
+    ["2026-01-01", -1200n, "Demo − label"],
+  ]);
+  assert.equal(result.parsed[0].raw[2], "−12");
+});
+
+test("Unicode minus keeps repeated and conflicting signs invalid", () => {
+  const amounts = ["−−12", "−-12", "-−12", "−+12", "+−12", "12−", "−(12)", "(−12)", "−12 CR"];
+  const result = importCsv(["Date,Description,Amount", ...amounts.map(amount => `2026-01-01,Demo,${amount}`)].join("\n"));
+  assert.deepEqual(result.parsed, []);
+  assert.deepEqual(result.errors.map(row => row.rowNumber), amounts.map((_, i) => i + 1));
+  assert.match(result.errors.at(-1).message, /sign conflicts.*marker/i);
+  assert.ok(result.errors.every(error => !error.message.includes(amounts[error.rowNumber - 1])));
+});
+
+test("Unicode minus uses the same signed parser for running balances and derived amounts", () => {
+  const ordinary = importCsv("Date,Description,Amount,Balance\n2026-01-01,Demo,5,−12");
+  assert.equal(ordinary.parsed[0].balanceMinor, -1200n);
+  const derived = importCsv("Date,Description,Balance Before,Balance After\n2026-01-01,Demo,−12,−24");
+  assert.deepEqual(derived.errors, []);
+  assert.equal(derived.parsed[0].signedAmountMinor, -1200n);
+  assert.equal(derived.parsed[0].balanceMinor, -2400n);
+});
+
+test("CLI preserves Unicode descriptions and rejects strict exports containing repeated signs", () => {
+  const input = fixture("unicode-minus.csv");
+  const result = cli(input);
+  assert.equal(result.status, 2, result.stderr);
+  const { transactions, errors } = JSON.parse(result.stdout);
+  assert.deepEqual(transactions.map(row => [row.rowNumber, row.localDate, row.description, row.signedAmountMinor]), [
+    [1, "2026-01-01", "Demo − label", "-1200"],
+    [2, "2026-01-02", "ASCII", "-1200"],
+  ]);
+  assert.deepEqual(errors.map(row => row.rowNumber), [3, 4]);
+  assert.match(errors[1].message, /sign conflicts.*marker/i);
+  assert.equal(result.stdout.includes("−-12"), false);
+  const strict = cli(input, "--format", "actual-csv");
+  assert.equal(strict.status, 2, strict.stderr);
+  assert.equal(strict.stdout, "");
+});
+
 test("split amounts reject markers for the opposite column", () => {
   const result = importCsv([
     "Date,Description,Debit,Credit",

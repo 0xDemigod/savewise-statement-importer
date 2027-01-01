@@ -83,7 +83,7 @@ console.log(result.errors.length, pdf.errors.length);
 ```
 
 - `importCsv(text, options?)` and `importPdf(bytes, options?)` return valid rows, rejected rows, the selected mapping, and whether amounts were derived from balances.
-- Amounts and balances use exact `bigint` minor units. For GHS, `-1050n` means an outflow of GH₵10.50. CLI JSON serializes minor units as decimal strings.
+- Amounts and balances use exact `bigint` minor units. For GHS, `-1050n` means an outflow of GH₵10.50. CLI JSON serializes minor units as decimal strings. Signed amounts and balances accept a leading ASCII hyphen-minus (`-`) or Unicode minus (`−`, U+2212), but not repeated signs or conflicting direction markers.
 - Use `localDate` for the statement's calendar date. The library also returns `occurredAt` at noon UTC for date-only compatibility.
 - Row numbers start at 1 after the header and refer to parsed, nonempty data rows. They can differ from physical file line numbers.
 - CSV imports use commas by default. For semicolon-separated files, use `importCsv(text, { delimiter: ";" })` or `parseCsv(text, { delimiter: ";" })` from either library entry point. Only `","` and `";"` are supported. Quoted fields can contain either character and span multiple lines. The CLI and CSV exports still use commas.
