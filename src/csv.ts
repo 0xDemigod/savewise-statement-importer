@@ -109,12 +109,23 @@ export function parseStatementDate(value: string, format: DateFormat): { localDa
 
 /** Drops the currency and a trailing DR/CR marker that some statements print beside amounts. */
 function cleanAmount(value: string): { v: string; marker: "dr" | "cr" | null } {
-  let v = value.trim().replace(/\s/g, "").replace(/^(GH₵|GHS|GHC|¢)/i, "");
+  if (/[\r\n\v\f\u0085\u2028\u2029]/.test(value)) {
+    throw new MoneyParseError("Amount must be on one line");
+  }
+  let v = value.trim().replace(/^(GH₵|GHS|GHC|¢)/i, "").trimStart();
   let marker: "dr" | "cr" | null = null;
   const m = /^(.*?)(DR|CR)\.?$/i.exec(v);
   if (m) {
-    v = m[1];
+    v = m[1].trimEnd();
     marker = m[2].toLowerCase() as "dr" | "cr";
+  }
+  if (/\s/.test(v)) {
+    const inner = v.startsWith("(") && v.endsWith(")") ? v.slice(1, -1).trim() : v;
+    const digits = inner.replace(/^[+-]\s*/, "").replace(/^(GH₵|GHS)\s*/i, "");
+    if (/\s/.test(digits) && !/^\d{1,3}([ \u00a0\u202f])\d{3}(?:\1\d{3})*(?:\.\d{1,2})?$/.test(digits)) {
+      throw new MoneyParseError("Use spaces only between groups of three digits");
+    }
+    v = v.replace(/\s/g, "");
   }
   return { v, marker };
 }
