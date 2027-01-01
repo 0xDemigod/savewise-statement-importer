@@ -42,6 +42,24 @@ test("signed Ghanaian money, exact minor units and bad dates", () => {
   assert.equal(unsafeDate.errors.length, 1);
 });
 
+test("signed amounts allow grouped thousands but not split digits or lines", () => {
+  const valid = ["  GHS 1 234.56  ", "GH₵ 1 234.56 DR", "(1 234.56)", "1 234 567.89"];
+  const invalid = ["1 2.50", "1\n2.50", "1\r2.50", "1 234.5 6", "12 34 567.89", "1 234,567.89"];
+  const rows = [...valid, ...invalid].map(amount => `2026-04-02,Demo,"${amount}"`);
+  const result = importCsv(["Date,Description,Amount", ...rows].join("\n"));
+  assert.deepEqual(result.parsed.map(row => row.signedAmountMinor), [123456n, -123456n, -123456n, 123456789n]);
+  assert.deepEqual(result.errors.map(row => row.rowNumber), [5, 6, 7, 8, 9, 10]);
+  for (const [i, error] of result.errors.entries()) {
+    assert.ok(!error.message.includes(invalid[i]));
+  }
+});
+
+test("split amounts validate groups on both debit and credit", () => {
+  const result = importCsv('Date,Description,Debit,Credit\n2026-04-02,Demo," GHS 1 234.56 ",\n2026-04-03,Demo,,"2 345.67"\n2026-04-04,Demo,"1 2.50",\n2026-04-05,Demo,,"1\n2.50"');
+  assert.deepEqual(result.parsed.map(row => row.signedAmountMinor), [-123456n, 234567n]);
+  assert.deepEqual(result.errors.map(row => row.rowNumber), [3, 4]);
+});
+
 test("Value Date does not displace Amount or a standalone Value column", () => {
   for (const header of ["Value Date,Description,Amount", "Value Date,Description,Value"]) {
     const result = importCsv(header + "\n2026-04-02,Demo,88");
