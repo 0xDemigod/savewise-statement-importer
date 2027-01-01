@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { importCsv, importPdf, parseCsv, toCsv, withSignedAmount } from "../dist/index.js";
+import { importCsv, importPdf, parseCsv, parseStatementDate, toCsv, withSignedAmount } from "../dist/index.js";
 
 const fixture = (name) => new URL(`./fixtures/${name}`, import.meta.url);
 const example = new URL("../examples/mobile-money.csv", import.meta.url);
@@ -190,4 +190,37 @@ test("password-protected PDFs require the correct password", async () => {
   await assert.rejects(importPdf(encrypted, { password: "wrong" }), /valid password/);
   const result = await importPdf(encrypted, { password: "fixture-password" });
   assert.equal(result.parsed.length, 25);
+});
+
+test("parseStatementDate validates optional 24-hour and AM/PM clock times", () => {
+  // Valid times keep the date-only noon UTC compatibility output contract.
+  for (const raw of [
+    "2026-04-02",
+    "2026-04-02 00:00",
+    "2026-04-02 12:00",
+    "2026-04-02 23:59:59",
+    "2026-04-02 12:00 AM",
+    "2026-04-02 12:00 PM",
+    "2026-04-02 11:59:59 pm",
+  ]) {
+    const parsed = parseStatementDate(raw, "YYYY-MM-DD");
+    assert.deepEqual(parsed, { localDate: "2026-04-02", at: new Date("2026-04-02T12:00:00.000Z") }, raw);
+  }
+  // Impossible times are rejected across all formats.
+  for (const raw of [
+    "2026-04-02 28:79",
+    "2026-04-02 24:00",
+    "2026-04-02 12:60",
+    "2026-04-02 12:00:60",
+    "2026-04-02 13:00 PM",
+    "2026-04-02 00:00 AM",
+  ]) {
+    assert.equal(parseStatementDate(raw, "YYYY-MM-DD"), null, raw);
+  }
+  assert.equal(parseStatementDate("02/04/2026 24:00", "DD/MM/YYYY"), null);
+  assert.equal(parseStatementDate("02-Apr-2026 13:00 PM", "DD-MMM-YYYY"), null);
+  assert.deepEqual(
+    parseStatementDate("02-Apr-2026 12:00 PM", "DD-MMM-YYYY"),
+    { localDate: "2026-04-02", at: new Date("2026-04-02T12:00:00.000Z") },
+  );
 });
