@@ -9,6 +9,7 @@ export function parseCsv(text: string): string[][] {
   let field = "";
   let quoted = false;
   let closedQuote = false;
+  let recordNumber = 1;
   const src = text.replace(/^﻿/, "");
   for (let i = 0; i < src.length; i++) {
     const ch = src[i];
@@ -25,10 +26,10 @@ export function parseCsv(text: string): string[][] {
       continue;
     }
     if (closedQuote && ch !== "," && ch !== "\n" && ch !== "\r") {
-      throw new SyntaxError("Unexpected character after a quoted CSV field");
+      throw new SyntaxError(`Unexpected character after a quoted CSV field (record ${recordNumber})`);
     }
     if (ch === '"') {
-      if (field !== "") throw new SyntaxError("Unexpected quote in an unquoted CSV field");
+      if (field !== "") throw new SyntaxError(`Unexpected quote in an unquoted CSV field (record ${recordNumber})`);
       quoted = true;
     } else if (ch === ",") {
       row.push(field);
@@ -36,6 +37,7 @@ export function parseCsv(text: string): string[][] {
       closedQuote = false;
     } else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && src[i + 1] === "\n") i++;
+      recordNumber++; // Blank records count even when omitted from rows.
       row.push(field);
       if (row.some((f) => f.trim() !== "")) rows.push(row);
       row = [];
@@ -43,7 +45,7 @@ export function parseCsv(text: string): string[][] {
       closedQuote = false;
     } else field += ch;
   }
-  if (quoted) throw new SyntaxError("CSV ends inside a quoted field");
+  if (quoted) throw new SyntaxError(`CSV ends inside a quoted field (record ${recordNumber})`);
   row.push(field);
   if (row.some((f) => f.trim() !== "")) rows.push(row);
   return rows;

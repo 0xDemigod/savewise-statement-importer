@@ -15,8 +15,21 @@ const cli = (input, ...args) => spawnSync(process.execPath, [
 
 test("CSV handles BOM, escaped quotes, CRLF and quoted newlines", () => {
   assert.deepEqual(parseCsv('\uFEFFA,B\r\n"a""b","c\nd"\r\n'), [["A", "B"], ['a"b', "c\nd"]]);
-  assert.throws(() => parseCsv('A,B\n"Unterminated'), /quoted field/);
-  assert.throws(() => parseCsv('A,B\n"x"stray,1'), /after a quoted CSV field/);
+});
+
+test("CSV reports a stray quote in the first record without echoing the field", () => {
+  assert.throws(() => parseCsv('sample,un"expected'),
+    new SyntaxError("Unexpected quote in an unquoted CSV field (record 1)"));
+});
+
+test("CSV counts a blank record and each CRLF once after a quoted field", () => {
+  assert.throws(() => parseCsv('A,B\r\n\r\nsample,"label"x'),
+    new SyntaxError("Unexpected character after a quoted CSV field (record 3)"));
+});
+
+test("CSV ignores quoted newlines when locating an unfinished final field", () => {
+  assert.throws(() => parseCsv('A,B\nfirst,"two\r\nlines"\rsecond,"still\nopen'),
+    new SyntaxError("CSV ends inside a quoted field (record 3)"));
 });
 
 test("signed Ghanaian money, exact minor units and bad dates", () => {
