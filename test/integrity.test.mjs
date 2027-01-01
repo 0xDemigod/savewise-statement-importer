@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { auditRunningBalances, importCsv, tableFromPdfWords, toActualCsv } from "../dist/index.js";
@@ -125,4 +127,15 @@ test("CLI rejects headerless CSV without a mapping before writing transactions",
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Headerless CSV requires an explicit mapping/);
   assert.equal(result.stdout, "");
+});
+
+test("CLI --version prints the package version without a statement file", () => {
+  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const result = spawnSync(process.execPath, [
+    fileURLToPath(new URL("../dist/cli.js", import.meta.url)),
+    "--version",
+  ], { encoding: "utf8", cwd: tmpdir() });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, `${version}\n`);
+  assert.equal(result.stderr, "");
 });
