@@ -152,6 +152,23 @@ test("rows with surplus CSV fields are rejected in both standard and wallet impo
   assert.match(wallet.errors[0].message, /more fields/);
 });
 
+test("PDF purchases starting with Total or Subtotal survive alongside summary rows", () => {
+  const line = (y, ...values) => values.map((str, i) => ({ str, x: i * 160, y, width: 60, height: 10 }));
+  const table = tableFromPdfWords([[
+    ...line(120, "Date", "Description", "Amount"),
+    ...line(100, "2027-01-01", "Total Fuel Station", "-10"),
+    ...line(80, "2027-01-01", "Subtotal", "-10"),
+    ...line(60, "2027-01-02", "Subtotal Café", "-4.25"),
+    ...line(40, "2027-01-02", "Total", "-14.25"),
+    ...line(20, "2027-01-02", "SUB-TOTALS:", "-14.25"),
+    ...line(0, "2027-01-02", "Total Debits", "-14.25"),
+  ]]);
+  assert.deepEqual(table.rows, [
+    ["2027-01-01", "Total Fuel Station", "-10"],
+    ["2027-01-02", "Subtotal Café", "-4.25"],
+  ]);
+});
+
 test("PDFs fail safely if later pages change or reorder columns", () => {
   const page = (headers, cells) => [headers, cells].flatMap((row, y) =>
     row.map((str, x) => ({ str, x: x * 120, y: 100 - y * 20, width: 28, height: 9 })));
