@@ -360,7 +360,7 @@ export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } 
   return [[...header, SIGNED_AMOUNT_HEADER], ...out];
 }
 
-export function hasDuplicateHeader(header: string[], name: "amount" | "balance" | "date" | "debit" | "credit"): boolean {
+export function hasDuplicateHeader(header: string[], name: "amount" | "balance" | "date" | "debit" | "credit" | "reference"): boolean {
   return header.filter((h) => h.trim().toLowerCase() === name).length > 1;
 }
 
@@ -394,7 +394,9 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
   const amount = signedAmount ?? (debit === undefined && credit === undefined && !hasDuplicateHeader(header, "amount")
     ? findIn(amountHeaders, /^amount$/i, /amount/i, /^value$/i, /value/i)
     : undefined);
-  const reference = findIn(headingWords, /\b(?:ref|reference|(?:transaction|txn)\s+id|receipt)\b|^f\s*id$/i);
+  const reference = hasDuplicateHeader(header, "reference")
+    ? undefined
+    : findIn(headingWords, /\b(?:ref|reference|(?:transaction|txn)\s+id|receipt)\b|^f\s*id$/i);
   const balance = hasDuplicateHeader(header, "balance")
     ? undefined
     : findIn(headingWords, /^(running |closing |book )?balance$/i, /\bbal(ance)?\.?\s*after\b/i, /\bbalance\b/i);
