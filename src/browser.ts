@@ -1,6 +1,6 @@
 import {
   guessMapping, hasDuplicateHeader, mapRows, parseCsv, withSignedAmount,
-  type ColumnMapping, type DateFormat, type ParsedRow, type RowError,
+  type ColumnMapping, type CsvParseOptions, type DateFormat, type ParsedRow, type RowError,
 } from "./csv.js";
 import { walletCsv } from "./wallet-csv.js";
 import { MAX_STATEMENT_BYTES } from "./limits.js";
@@ -9,7 +9,7 @@ export {
   guessMapping, mapRows, parseCsv, parseStatementDate, SIGNED_AMOUNT_HEADER,
   toCsv, withSignedAmount,
 } from "./csv.js";
-export type { ColumnMapping, DateFormat, ParsedRow, RowError } from "./csv.js";
+export type { ColumnMapping, CsvParseOptions, DateFormat, ParsedRow, RowError } from "./csv.js";
 export { toActualCsv } from "./actual-csv.js";
 export { auditRunningBalances } from "./balance-audit.js";
 export type { BalanceAudit, BalanceMismatch, BalanceOrder } from "./balance-audit.js";
@@ -22,6 +22,8 @@ export interface ImportOptions {
   /** Headerless CSV requires an explicit mapping. */
   hasHeader?: boolean;
 }
+
+export type CsvImportOptions = ImportOptions & CsvParseOptions;
 
 export interface ImportResult {
   mapping: ColumnMapping;
@@ -79,9 +81,9 @@ export function normalize(rows: string[][], options: ImportOptions): ImportResul
   return { mapping: resolved, ...mapRows(sourceRows, resolved, { hasHeader, derivedAmounts }), derivedAmounts };
 }
 
-export function importCsv(text: string, options: ImportOptions = {}): ImportResult {
+export function importCsv(text: string, options: CsvImportOptions = {}): ImportResult {
   if (new TextEncoder().encode(text).length > MAX_STATEMENT_BYTES) throw new Error("CSV exceeds 20 MiB");
-  const rows = parseCsv(text);
+  const rows = parseCsv(text, options);
   if (!options.mapping && options.hasHeader !== false) {
     const wallet = walletCsv(rows, options.dateFormat);
     if (wallet) return wallet;

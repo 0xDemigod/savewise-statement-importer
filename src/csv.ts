@@ -2,8 +2,14 @@ import { minorToDecimalString, MoneyParseError, parseAmountToMinor } from "./mon
 
 export const SIGNED_AMOUNT_HEADER = "Signed amount";
 
-/** Minimal RFC 4180 parser: quoted fields, escaped quotes, CRLF/LF. No formulas are evaluated. */
-export function parseCsv(text: string): string[][] {
+export interface CsvParseOptions {
+  /** Field separator outside quoted values. Defaults to a comma. */
+  delimiter?: "," | ";";
+}
+
+/** CSV parser: quoted fields, escaped quotes, CRLF/LF. No formulas are evaluated. */
+export function parseCsv(text: string, { delimiter = "," }: CsvParseOptions = {}): string[][] {
+  if (delimiter !== "," && delimiter !== ";") throw new TypeError('CSV delimiter must be "," or ";".');
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -25,13 +31,13 @@ export function parseCsv(text: string): string[][] {
       } else field += ch;
       continue;
     }
-    if (closedQuote && ch !== "," && ch !== "\n" && ch !== "\r") {
+    if (closedQuote && ch !== delimiter && ch !== "\n" && ch !== "\r") {
       throw new SyntaxError(`Unexpected character after a quoted CSV field (record ${recordNumber})`);
     }
     if (ch === '"') {
       if (field !== "") throw new SyntaxError(`Unexpected quote in an unquoted CSV field (record ${recordNumber})`);
       quoted = true;
-    } else if (ch === ",") {
+    } else if (ch === delimiter) {
       row.push(field);
       field = "";
       closedQuote = false;
