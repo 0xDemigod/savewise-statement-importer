@@ -4,7 +4,30 @@ A TypeScript library and CLI that normalize bank and mobile-money statements fro
 
 [Open the free statement converter](https://savewise-statement-converter.vercel.app/). Try a synthetic file first. CSV and text PDF parsing take place in the browser. No statement uploads, accounts, analytics or remote dependencies are needed. The browser supports CSV, Actual Budget CSV, JSON, Excel and a Firefly III column layout. Check mappings and signed amounts before importing into a ledger. Firefly III end-to-end imports remain unverified.
 
-Rebuild the static site with `npm ci` and `npm run build:web`. Serve `docs/` locally with `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`. The source is in `web/app.js`, `docs/index.html` and `docs/style.css`.
+## Install and try it
+
+[SaveWise 0.3.3](https://github.com/EricJunior1/savewise-statement-importer/releases/tag/v0.3.3) adds checks for conflicting transaction signs, malformed balances and repeated Debit, Credit or Balance headings. Install the [npm package](https://www.npmjs.com/package/@ericjunior1/statement-importer) in a Node.js 22 or newer project.
+
+```sh
+npm install @ericjunior1/statement-importer
+npx statement-importer --version
+```
+
+Save these two fictional transactions as `wallet.csv`.
+
+```csv
+Transaction Date,Trans. Type,Amount,Bal Before,Bal After,F_ID
+23-Dec-2026,CASH_IN,100.00,25.00,125.00,example-01
+24-Dec-2026,TRANSFER,10.00,125.00,114.50,example-02
+```
+
+```sh
+npx statement-importer wallet.csv --verify-balances --format actual-csv
+```
+
+The two signed amounts are `100.00` and `-10.50`. The second row shows a transfer of 10.00, but the wallet balance fell by 10.50. SaveWise includes the extra 0.50 in the movement. Check the opening amount separately.
+
+**Check the mapping before importing.** In 0.3.3, headings such as [Credit Score or Debit Limit](https://github.com/EricJunior1/savewise-statement-importer/issues/30) can override Amount. [Repeated before or after balances](https://github.com/EricJunior1/savewise-statement-importer/issues/31) can also change the sign of a transaction. Use an [explicit mapping](#column-mapping) for a trusted signed amount or clean up ambiguous headings first.
 
 ## Ghana wallet CSV examples
 
@@ -19,6 +42,18 @@ Try the [Beancount example](examples/beancount/) to turn synthetic MTN and Telec
 
 [Preview wallet credits for ReceiptOps](examples/receiptops/) and check how unmatched payments appear in its reconciliation view using fictional records.
 
+## Compatibility checks
+
+The following checks used 34 fictional GHS transactions across three statements. The CSVs were mapped to each reader's columns. These results describe local tests only.
+
+| Reader | What was checked |
+| --- | --- |
+| [Ekwo OS](https://github.com/Ekwo-ai/ekwo-os/discussions/387) | All three statements balanced in the CSV reader from `@ekwo-ai/bank-statement-formats` 0.38.0, with zero violations. |
+| [PennyWise](https://github.com/sarim2000/pennywiseai-tracker) | The Kotlin importer parsed 34 rows with positive magnitudes and Income or Expense types. A local data class stood in for Android storage. |
+| [Sure](https://github.com/we-promise/sure) | The CSV and row methods parsed 34 dates and amounts using signed amounts with **inflows positive**. Sure records inflows internally as negative. |
+
+These checks do not cover account creation, saving to a ledger or duplicate detection in the apps. Preview the results in a test account before importing real data.
+
 ## Run from source
 
 ```sh
@@ -28,7 +63,9 @@ node dist/cli.js examples/mobile-money.csv
 node dist/cli.js examples/mobile-money.csv --format csv
 ```
 
-To install a local build, run `npm pack`, then `npm install -g ./ericjunior1-statement-importer-0.3.0.tgz`. The installed command is `statement-importer`.
+To test a local package, run `npm pack` and pass the generated archive path to `npm install`. The installed command is `statement-importer`.
+
+Rebuild the converter with `npm run build:web` and serve it with `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`. The source is in `web/app.js`, `docs/index.html` and `docs/style.css`.
 
 ## Use from TypeScript
 
@@ -112,3 +149,7 @@ To see how a strict export handles the same rejected row, run `node dist/cli.js 
 ## Contribute
 
 [Run a two-row example and find a first issue](CONTRIBUTING.md). Please use fictional financial records in all reports and tests.
+
+## Contributors
+
+Thanks to [@0xDemigod](https://github.com/0xDemigod), [@4onv](https://github.com/4onv), [@Ermegi](https://github.com/Ermegi), [@Imraanabdalla](https://github.com/Imraanabdalla), [@alessiocapelli9-max](https://github.com/alessiocapelli9-max), [@arry043](https://github.com/arry043), [@guantalin50-svg](https://github.com/guantalin50-svg) and [@mingqian-lab](https://github.com/mingqian-lab) for the 13 pull requests merged through v0.3.3. Thanks also to [@cschanhniem](https://github.com/cschanhniem) for reviewing [how balance cells are handled](https://github.com/EricJunior1/savewise-statement-importer/pull/29).
