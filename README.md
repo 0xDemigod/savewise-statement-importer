@@ -87,6 +87,18 @@ This check needs at least two transactions and a running balance for each. It ch
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for fixture and test guidance. Licensed under the [MIT License](LICENSE).
 
+### Troubleshoot a failed import
+
+Run these examples from the repository root after `npm run build`. They use fictional records and intentionally exit with a nonzero status. Check stderr for the diagnosis before importing any output.
+
+| Exit | Command | What happened and what to do |
+| --- | --- | --- |
+| 1 | `node dist/cli.js test/fixtures/partial.csv --unknown` | The CLI rejected the option before reading the file. Remove `--unknown` and rerun to check the rows. |
+| 2 | `node dist/cli.js test/fixtures/partial.csv` | The JSON contains one valid transaction and an error for data row 2. Check the original amount, replace `n/a` in a working copy with the verified value and rerun. |
+| 3 | `node dist/cli.js test/fixtures/balance-mismatch.csv --verify-balances` | Data row 2 reports 102, but 110 minus 7 gives 103. Check the transaction order, amount and balance against the source before retrying. |
+
+To see how a strict export handles the same rejected row, run `node dist/cli.js test/fixtures/partial.csv --format actual-csv`. It exits with 2 and writes nothing to stdout. The failed balance check above also leaves stdout empty.
+
 ## Contribute
 
 [Run a two-row example and find a first issue](CONTRIBUTING.md). Please use fictional financial records in all reports and tests.
