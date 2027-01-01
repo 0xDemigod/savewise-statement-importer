@@ -133,13 +133,13 @@ function cleanAmount(value: string): { v: string; marker: "dr" | "cr" | null } {
   return { v, marker };
 }
 
-function parseSigned(value: string, field: "amount" | "balance"): bigint {
+function parseSigned(value: string): bigint {
   const { v: amount, marker } = cleanAmount(value);
   const parenthesized = /^\(.*\)$/.test(amount);
   let v = parenthesized ? amount.slice(1, -1) : amount;
   const negative = parenthesized || v.startsWith("-");
   const conflict = negative ? marker === "cr" : v.startsWith("+") && marker === "dr";
-  if (field === "amount" && conflict) {
+  if (conflict) {
     throw new MoneyParseError("Amount sign conflicts with its CR/DR marker; review the transaction direction");
   }
   if (v.startsWith("-") || v.startsWith("+")) v = v.slice(1);
@@ -180,7 +180,7 @@ function balanceColumns(header: string[]) {
 
 function money(v: string | undefined): bigint | null {
   try {
-    return v && v.trim() ? parseSigned(v, "balance") : null;
+    return v && v.trim() ? parseSigned(v) : null;
   } catch {
     return null;
   }
@@ -213,7 +213,7 @@ export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = 
           }
           return errors.push({ rowNumber, message: balances ? "No amount: nothing changed hands, so there's nothing to import" : "Missing signed amount", raw });
         }
-        signed = parseSigned(raw[mapping.amount] ?? "", "amount");
+        signed = parseSigned(raw[mapping.amount] ?? "");
       } else {
         const debit = (raw[mapping.debit ?? -1] ?? "").trim();
         const credit = (raw[mapping.credit ?? -1] ?? "").trim();
@@ -232,7 +232,7 @@ export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = 
     const balanceCell = mapping.balance !== undefined ? (raw[mapping.balance] ?? "").trim() : "";
     if (balanceCell) {
       try {
-        balanceMinor = parseSigned(balanceCell, "balance");
+        balanceMinor = parseSigned(balanceCell);
       } catch {
         balanceMinor = null; // a malformed balance never blocks the row; it just isn't used to reconcile
       }
