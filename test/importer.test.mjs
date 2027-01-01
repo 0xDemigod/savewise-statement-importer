@@ -991,3 +991,18 @@ test("DR and CR aliases respect explicit mappings and signed amounts", () => {
   assert.throws(() => importCsv("Date,Description,DR Amount,Debit,CR Amount\n2026-01-01,A,10,0,0"), /Multiple Debit/);
   assert.throws(() => importCsv("Date,Description,CR Amount,CR Amount\n2026-01-01,A,10,0"), /Multiple Credit/);
 });
+
+test("prefers ledger balance over blocked balance in both orders and ignores blocked funds alone", () => {
+  const blockedFirst = "Date,Description,Amount,Blocked Balance,Ledger Balance\n2026-01-01,Demo,4,2,51";
+  const ledgerFirst = "Date,Description,Amount,Ledger Balance,Blocked Balance\n2026-01-01,Demo,4,51,2";
+  assert.equal(importCsv(blockedFirst).parsed[0].balanceMinor, 5100n);
+  assert.equal(importCsv(ledgerFirst).parsed[0].balanceMinor, 5100n);
+  for (const heading of ["Blocked Balance", "Blocked_Balance", "blockedBalance"]) {
+    const alone = `Date,Description,Amount,${heading}\n2026-01-01,Demo,4,2`;
+    const res = importCsv(alone);
+    assert.equal(res.mapping.balance, undefined, heading);
+    assert.equal(res.parsed[0].balanceMinor, null, heading);
+  }
+  const explicit = { date: 0, description: 1, amount: 2, balance: 3, dateFormat: "YYYY-MM-DD" };
+  assert.equal(importCsv(blockedFirst, { mapping: explicit }).parsed[0].balanceMinor, 200n);
+});

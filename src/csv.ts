@@ -405,9 +405,10 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
   const reference = hasDuplicateHeader(header, "reference")
     ? undefined
     : findIn(headingWords, /\b(?:ref|reference|(?:transaction|txn)\s+id|receipt)\b|^f\s*id$/i);
+  const balanceHeaders = headingWords.map((words) => (/\bblocked\b/i.test(words) ? "" : words));
   const balance = hasDuplicateHeader(header, "balance")
     ? undefined
-    : findIn(headingWords, /^(running |closing |book )?balance$/i, /\bbal(ance)?\.?\s*after\b/i, /\bbalance\b/i);
+    : findIn(balanceHeaders, /^(running |closing |book )?balance$/i, /\bbal(ance)?\.?\s*after\b/i, /\bbalance\b/i);
   let dateFormat: DateFormat | undefined;
   if (date !== undefined) {
     const values = sample.map((r) => r[date] ?? "").filter(Boolean);
