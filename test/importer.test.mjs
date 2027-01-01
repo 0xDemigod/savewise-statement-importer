@@ -218,6 +218,53 @@ test("fee columns require an explicit mapping when no transaction amount is pres
   }
 });
 
+test("Amount Paid wins over tax and discount amounts in either column order", () => {
+  for (const [heading, adjustment, paid] of [
+    ["Tax Amount", 1, 35],
+    ["Discount Amount", 4, 70],
+    ["TaxAmount", 1, 35],
+    ["DISCOUNT_AMOUNT", 4, 70],
+    ["Tax-Amount", 1, 35],
+    ["Tax Amount (GHS)", 1, 35],
+    ["Discount (%)", 4, 70],
+    ["Discount Amount (%)", 4, 70],
+  ]) {
+    for (const [columns, values, amount] of [
+      [`${heading},Amount Paid`, `${adjustment},${paid}`, 3],
+      [`Amount Paid,${heading}`, `${paid},${adjustment}`, 2],
+    ]) {
+      const csv = `Date,Description,${columns}\n2026-04-02,Demo,${values}`;
+      const result = importCsv(csv);
+      assert.deepEqual(result.errors, []);
+      assert.equal(result.mapping.amount, amount);
+      assert.equal(result.parsed[0].localDate, "2026-04-02");
+      assert.equal(result.parsed[0].signedAmountMinor, BigInt(paid) * 100n);
+      const mapping = { date: 0, description: 1, amount: amount === 3 ? 2 : 3, dateFormat: "YYYY-MM-DD" };
+      assert.equal(importCsv(csv, { mapping }).parsed[0].signedAmountMinor, BigInt(adjustment) * 100n);
+    }
+  }
+});
+
+test("tax and discount columns alone require an explicit mapping", () => {
+  for (const header of ["Tax Amount", "Discount Amount", "Tax", "Discount", "Tax Value", "Discount Value",
+      "Tax Amount (GHS)", "Discount (%)", "Discount Amount (%)"]) {
+    const csv = `Date,Description,${header}\n2026-04-02,Demo,4`;
+    assert.throws(() => importCsv(csv), /Provide a mapping/);
+    const mapping = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
+    assert.equal(importCsv(csv, { mapping }).parsed[0].signedAmountMinor, 400n);
+  }
+  assert.throws(() => importCsv("Date,Description,Tax Amount,Discount Amount\n2026-04-02,Demo,1,4"), /Provide a mapping/);
+});
+
+test("transaction amount labels mentioning tax refunds or discounts are not excluded", () => {
+  for (const header of ["Tax Refund Amount", "Tax Refund Amount (GHS)", "Discounted Amount", "Amount Paid After Discount",
+      "Amount Paid Including Tax", "Taxonomy Amount"]) {
+    const result = importCsv(`Date,Description,${header}\n2026-04-02,Demo,35`);
+    assert.equal(result.parsed[0].signedAmountMinor, 3500n);
+    assert.deepEqual(result.errors, []);
+  }
+});
+
 test("duplicate Date headers require an explicit column", () => {
   for (const columns of ["Date,Date", " date ,DATE"]) {
     const csv = `${columns},Description,Amount\n2026-04-01,2026-04-02,Demo,12`;

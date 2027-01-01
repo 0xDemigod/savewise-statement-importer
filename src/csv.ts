@@ -371,13 +371,15 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
     : find(/^(transaction |txn |trans\.? |value |posting )?date$/i)
     ?? (firstDate === -1 ? undefined : firstDate);
   const description = descriptionColumn(header);
-  // Exclude identifiers and fees when looking for the transaction amount.
+  // Exclude identifiers, fees and standalone adjustments when looking for the transaction amount.
   const headingWords = header.map((h) => h.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " "));
   const amountHeaders = header.map((h, i) => {
     const words = headingWords[i];
     const identifier = /\b(?:id|number|no|ref|reference)\b/i.test(words)
       || /^(?:credit|debit)\s+card$/i.test(words.trim());
-    return dateColumns[i] || identifier || /\bfees?\b/i.test(words) ? "" : h;
+    const label = words.trim().replace(/\s*\((?:[a-z]{3}|GH₵|[%$€£₵])\)$/i, "");
+    const adjustment = /^(?:tax|discount)(?:[\s-]+(?:amount|value))?$/i.test(label);
+    return dateColumns[i] || identifier || adjustment || /\bfees?\b/i.test(words) ? "" : h;
   });
   const signedAmount = findIn(amountHeaders, new RegExp(`^${SIGNED_AMOUNT_HEADER}$`, "i"));
   const debit = signedAmount === undefined ? findIn(amountHeaders, /^debit|withdraw|money out|paid out|^dr\.?$/i) : undefined;
