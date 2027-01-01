@@ -167,6 +167,38 @@ test("CLI rejects headerless CSV without a mapping before writing transactions",
   assert.equal(result.stdout, "");
 });
 
+test("CLI rejects an empty mapping path before reading the statement file", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "savewise-empty-mapping-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const statement = join(directory, "demo.csv");
+  const missing = join(directory, "missing.csv");
+  writeFileSync(statement, "Date,Description,Amount,Reference\n2026-04-01,Demo,10,ABC\n");
+
+  const run = (target, ...args) => spawnSync(process.execPath, [
+    fileURLToPath(new URL("../dist/cli.js", import.meta.url)), target, ...args,
+  ], { encoding: "utf8" });
+
+  for (const args of [
+    ["--mapping=", "--format", "actual-csv"],
+    ["--mapping", "", "--format", "actual-csv"],
+  ]) {
+    const result = run(statement, ...args);
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /--mapping.*non-empty file path/i);
+
+    const beforeRead = run(missing, ...args);
+    assert.equal(beforeRead.status, 1, beforeRead.stderr);
+    assert.equal(beforeRead.stdout, "");
+    assert.match(beforeRead.stderr, /--mapping.*non-empty file path/i);
+    assert.doesNotMatch(beforeRead.stderr, /ENOENT/);
+  }
+
+  const auto = run(statement, "--format", "actual-csv");
+  assert.equal(auto.status, 0, auto.stderr);
+  assert.match(auto.stdout, /2026-04-01,Demo,10\.00,ABC/);
+});
+
 test("CLI --version prints the package version without a statement file", () => {
   const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const result = spawnSync(process.execPath, [
