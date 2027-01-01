@@ -291,6 +291,23 @@ test("mobile money derives signed amounts including fees from before and after b
   assert.equal(result.errors.length, 0);
 });
 
+test("explicit amount mapping preserves the reported amount instead of deriving a balance movement", () => {
+  const csv = "Date,Description,Amount,Balance Before,Balance After\n2026-04-01,Demo,35,20,21";
+  const derived = importCsv(csv);
+  const mapped = importCsv(csv, {
+    mapping: { date: 0, description: 1, amount: 2, balance: 4, dateFormat: "YYYY-MM-DD" },
+  });
+
+  assert.equal(derived.derivedAmounts, true);
+  assert.equal(mapped.derivedAmounts, false);
+  assert.deepEqual(derived.errors, []);
+  assert.deepEqual(mapped.errors, []);
+  assert.deepEqual(derived.parsed.map(({ localDate, signedAmountMinor, balanceMinor }) =>
+    [localDate, signedAmountMinor, balanceMinor]), [["2026-04-01", 100n, 2100n]]);
+  assert.deepEqual(mapped.parsed.map(({ localDate, signedAmountMinor, balanceMinor }) =>
+    [localDate, signedAmountMinor, balanceMinor]), [["2026-04-01", 3500n, 2100n]]);
+});
+
 test("wallet gap inference is off unless requested, and derived cells preserve the header index", () => {
   const rows = [
     ["Date", "Description", "Amount", "Bal Before", "Bal After", "Reference"],
