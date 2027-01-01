@@ -301,12 +301,19 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
     return undefined;
   };
   const find = (...patterns: RegExp[]) => findIn(header, ...patterns);
-  const date = find(/^(transaction |txn |trans\.? |value |posting )?date$/i, /date/i);
+  const dateColumns = header.map((h) => {
+    const name = h.trim().replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+    return /(^|[^a-z0-9])date(?:time)?($|[^a-z0-9])/i.test(name)
+      || /^(transaction|txn|trans|value|posting|credit|debit|booking|book|effective|settlement|payment|due)date(?:time)?$/i.test(name);
+  });
+  const firstDate = dateColumns.indexOf(true);
+  const date = find(/^(transaction |txn |trans\.? |value |posting )?date$/i)
+    ?? (firstDate === -1 ? undefined : firstDate);
   const description = find(/descr|narrat|details|particular|memo|remark/i, /^trans(action|\.)?\s*type$/i);
-  const signedAmount = find(new RegExp(`^${SIGNED_AMOUNT_HEADER}$`, "i"));
-  const debit = signedAmount === undefined ? find(/^debit|withdraw|money out|paid out|^dr\.?$/i) : undefined;
-  const credit = signedAmount === undefined ? find(/^credit|deposit|lodg|money in|paid in|^cr\.?$/i) : undefined;
-  const amountHeaders = header.map((h, i) => i === date || /\bdate\b/i.test(h) ? "" : h);
+  const amountHeaders = header.map((h, i) => dateColumns[i] ? "" : h);
+  const signedAmount = findIn(amountHeaders, new RegExp(`^${SIGNED_AMOUNT_HEADER}$`, "i"));
+  const debit = signedAmount === undefined ? findIn(amountHeaders, /^debit|withdraw|money out|paid out|^dr\.?$/i) : undefined;
+  const credit = signedAmount === undefined ? findIn(amountHeaders, /^credit|deposit|lodg|money in|paid in|^cr\.?$/i) : undefined;
   const amount = signedAmount ?? (debit === undefined && credit === undefined
     ? findIn(amountHeaders, /^amount$/i, /amount/i, /^value$/i, /value/i)
     : undefined);

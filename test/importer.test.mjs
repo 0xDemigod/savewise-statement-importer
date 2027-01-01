@@ -55,6 +55,31 @@ test("Value Date alone does not count as an amount", () => {
   assert.throws(() => importCsv("Date,Value Date,Description\n2026-04-02,2026-04-03,Demo"), /amount or debit\/credit columns/);
 });
 
+test("secondary date headers are never inferred as money columns", () => {
+  for (const header of ["ValueDate", "Value_Date", "valuedate", "Credit Date", "Debit Date", "CreditDate", "Debit_Date"]) {
+    assert.throws(() => importCsv(`Date,${header},Description\n2026-04-02,20260403,Demo`), /amount or debit\/credit columns/);
+  }
+  const both = "Date,Credit Date,Debit Date,Description,Amount\n2026-04-02,20260403,20260403,Demo,88";
+  assert.equal(importCsv(both).parsed[0].signedAmountMinor, 8800n);
+  const split = "Date,Credit Date,Debit Date,Description,Credit,Debit\n2026-04-02,20260403,20260403,Demo,88,";
+  assert.equal(importCsv(split).parsed[0].signedAmountMinor, 8800n);
+});
+
+test("date-like headers are recognized without mistaking other words for dates", () => {
+  for (const header of ["ValueDate", "Value_Date", "valuedate"]) {
+    assert.equal(importCsv(`${header},Description,Value\n2026-04-02,Demo,88`).parsed[0].signedAmountMinor, 8800n);
+  }
+  for (const header of ["Updated Amount", "Candidate Value"]) {
+    assert.throws(() => importCsv(`${header},Description,Amount\n2026-04-02,Demo,88`), /amount or debit\/credit columns/);
+    const result = importCsv(`Date,Description,${header}\n2026-04-02,Demo,88`);
+    assert.equal(result.parsed[0].signedAmountMinor, 8800n);
+  }
+  const explicit = importCsv("Date,ValueDate,Description\n2026-04-02,88,Demo", {
+    mapping: { date: 0, description: 2, amount: 1, dateFormat: "YYYY-MM-DD" },
+  });
+  assert.equal(explicit.parsed[0].signedAmountMinor, 8800n);
+});
+
 test("maps separate debit and credit and reports invalid amounts", () => {
   const result = importCsv('Date,Narration,Debit,Credit\n01/02/2026,In,,10\n02/02/2026,Out,2,\n03/02/2026,Both,2,1\n04/02/2026,Zero,,0');
   assert.deepEqual(result.parsed.map((row) => row.signedAmountMinor), [1000n, -200n]);
