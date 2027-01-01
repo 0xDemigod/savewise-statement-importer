@@ -66,11 +66,21 @@ export type ColumnMapping = {
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 /** An optional time after the date ("27/10/2026 14:05", "27-Oct-2026 2:05 PM"). */
-const TIME = String.raw`(?:[ T]+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp][Mm])?)?`;
+const TIME = String.raw`(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AaPp][Mm]))?)?`;
 const ISO_DATE = new RegExp(String.raw`^(\d{4})-(\d{2})-(\d{2})${TIME}$`);
 const SLASHED = new RegExp(String.raw`^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})${TIME}$`);
 const NAMED_MONTH = new RegExp(String.raw`^(\d{1,2})[- ]([A-Za-z]{3,9})\.?[-, ]+(\d{4}|\d{2})${TIME}$`);
 const fullYear = (y: string) => (y.length === 2 ? 2000 + Number(y) : Number(y));
+
+function isValidClockTime(hour: string | undefined, minute: string | undefined, second: string | undefined, meridiem: string | undefined): boolean {
+  if (hour === undefined) return true;
+  const h = Number(hour);
+  const m = Number(minute);
+  const s = second === undefined ? 0 : Number(second);
+  if (m > 59 || s > 59) return false;
+  if (meridiem !== undefined) return h >= 1 && h <= 12;
+  return h >= 0 && h <= 23;
+}
 
 /** Parse a statement date as a calendar date with a noon UTC compatibility timestamp. */
 export function parseStatementDate(value: string, format: DateFormat): { localDate: string; at: Date } | null {
@@ -88,6 +98,7 @@ export function parseStatementDate(value: string, format: DateFormat): { localDa
     if (mi < 0 || !(name.length === 3 || name === "sept" || name === full)) return null;
     [d, m, y] = [+match[1], mi + 1, fullYear(match[3])];
   } else return null;
+  if (!isValidClockTime(match[4], match[5], match[6], match[7])) return null;
   const probe = new Date(Date.UTC(y, m - 1, d));
   if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== d) return null;
   const localDate = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
