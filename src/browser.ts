@@ -64,6 +64,9 @@ export function normalize(rows: string[][], options: ImportOptions): ImportResul
   if (!options.mapping && balance === undefined && hasDuplicateHeader(header, "balance")) {
     throw new Error("Multiple Balance columns. Choose one in the mapping or use --mapping with a zero-based balance index.");
   }
+  if (!options.mapping && reference === undefined && hasDuplicateHeader(header, "reference")) {
+    throw new Error("Multiple Reference columns. Choose one in the mapping or use --mapping with a zero-based reference index.");
+  }
   if (!validColumn(date) || !validColumn(description) ||
       !dateFormat || !dateFormats.includes(dateFormat) ||
       (amount === undefined && debit === undefined && credit === undefined)) {

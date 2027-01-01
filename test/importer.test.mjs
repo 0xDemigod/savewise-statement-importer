@@ -391,6 +391,27 @@ test("duplicate Amount headers require an explicit column", () => {
   }
 });
 
+test("duplicate Reference headers require an explicit column", () => {
+  for (const columns of ["Reference,Reference", " reference ,REFERENCE"]) {
+    const csv = `Date,Description,Amount,${columns}\n2026-04-02,Demo,20,00123,00456`;
+    const [header, ...rows] = parseCsv(csv);
+    assert.equal(guessMapping(header, rows).reference, undefined);
+    assert.throws(() => importCsv(csv), (error) => {
+      assert.match(error.message, /multiple Reference columns.*--mapping.*reference index/i);
+      assert.doesNotMatch(error.message, /Demo|2026|00123|00456/);
+      return true;
+    });
+    const mapping = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
+    const left = importCsv(csv, { mapping: { ...mapping, reference: 3 } });
+    const right = importCsv(csv, { mapping: { ...mapping, reference: 4 } });
+    assert.match(toActualCsv(left), /,00123\r\n$/);
+    assert.match(toActualCsv(right), /,00456\r\n$/);
+    const omitted = importCsv(csv, { mapping });
+    assert.equal(omitted.parsed[0].reference, null);
+    assert.match(toActualCsv(omitted), /Demo,20\.00,\r\n$/);
+  }
+});
+
 test("balance changes still supply the signed amount with duplicate Amount headers", () => {
   const csv = "Date,Description,Amount,Amount,Balance Before,Balance After\n2026-04-02,Demo,10,90,120,105";
   const result = importCsv(csv);
