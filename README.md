@@ -110,6 +110,37 @@ The included mapping is for date, description, signed amount, and reference in t
 
 When inferring mappings for wallet statements, the importer uses the difference between before and after balances as the signed amount. This includes fees already reflected in the balances. Rows with no stated balance movement are sent to the rejected-row list. Existing SaveWise gap inference is available explicitly via `withSignedAmount(rows, { inferBalanceGaps: true })`. Its synthetic adjustment rows need review before posting to a ledger.
 
+### Compare reported amounts with balance movements
+
+Save this fictional statement as `demo.csv`:
+
+```csv
+Date,Description,Amount,Balance Before,Balance After
+2026-04-01,Demo,35,20,21
+```
+
+The automatic mapping (`statement-importer demo.csv`) derives a signed
+amount of **1.00** (100 minor units) from 21.00 − 20.00, rather than using
+the reported 35.00. In JSON, `derivedAmounts` is true.
+
+If you have reconciled the statement and know that the reported Amount
+column is the intended signed transaction amount, save this explicit
+mapping as `map.json` (the balance column is optional):
+
+```json
+{"date":0,"description":1,"amount":2,"balance":4,"dateFormat":"YYYY-MM-DD"}
+```
+
+Run `statement-importer demo.csv --mapping map.json`. This uses 35.00
+(3500 minor units), retains the closing balance of 21.00 and reports
+`derivedAmounts: false` in JSON.
+
+Fees or taxes reflected in a wallet's balances may explain a difference,
+but do not assume every difference is a fee. If the reported amount,
+charges and actual balance movement cannot be reconciled, pause and check
+the source before importing. A single row cannot pass the consecutive
+running-balance verification described below.
+
 ## Export to Actual Budget or Actual Bench
 
 ```sh
