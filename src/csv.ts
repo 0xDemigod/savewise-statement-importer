@@ -211,7 +211,7 @@ export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = 
               }
             }
           }
-          return errors.push({ rowNumber, message: "No amount: nothing changed hands, so there's nothing to import", raw });
+          return errors.push({ rowNumber, message: balances ? "No amount: nothing changed hands, so there's nothing to import" : "Missing signed amount", raw });
         }
         signed = parseSigned(raw[mapping.amount] ?? "", "amount");
       } else {
