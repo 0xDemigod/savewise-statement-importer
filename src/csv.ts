@@ -71,7 +71,7 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 const TIME = String.raw`(?:(?: +|T)(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AaPp][Mm]))?)?`;
 const ISO_DATE = new RegExp(String.raw`^(\d{4})-(\d{2})-(\d{2})${TIME}$`);
 const SLASHED = new RegExp(String.raw`^(\d{1,2})([/.\-])(\d{1,2})\2(\d{4})${TIME}$`);
-const NAMED_MONTH = new RegExp(String.raw`^(\d{1,2})[- ]([A-Za-z]{3,9})\.?[-, ]+(\d{4}|\d{2})${TIME}$`);
+const NAMED_MONTH = new RegExp(String.raw`^(\d{1,2})[- ]([A-Za-z]{3,9})\.?(?: *[-,] *| +)(\d{4}|\d{2})${TIME}$`);
 const fullYear = (y: string) => (y.length === 2 ? 2000 + Number(y) : Number(y));
 
 function isValidClockTime(hour: string | undefined, minute: string | undefined, second: string | undefined, meridiem: string | undefined): boolean {
