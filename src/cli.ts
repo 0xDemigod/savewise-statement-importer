@@ -115,7 +115,10 @@ async function main(): Promise<void> {
   if (extension !== ".csv" && extension !== ".pdf") throw new Error("Use a .csv or .pdf input file.");
   if (values["no-header"] && extension === ".pdf") throw new Error("--no-header is for CSV only.");
   let mapping: ColumnMapping | undefined;
-  if (values.mapping) {
+  if (values.mapping !== undefined) {
+    if (values.mapping === "") {
+      throw new Error("--mapping requires a non-empty file path.");
+    }
     const configuration: unknown = JSON.parse(await readFile(values.mapping, "utf8"));
     if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
       throw new Error("--mapping must contain a JSON object.");
