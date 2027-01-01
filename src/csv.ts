@@ -303,6 +303,10 @@ export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } 
   return [[...header, SIGNED_AMOUNT_HEADER], ...out];
 }
 
+export function hasDuplicateAmount(header: string[]): boolean {
+  return header.filter((h) => /^amount$/i.test(h.trim())).length > 1;
+}
+
 /** Guess a column mapping from header names and the first data rows. */
 export function guessMapping(header: string[], sample: string[][]): Partial<ColumnMapping> {
   // Patterns are tried in order: an earlier pattern wins over a column further left.
@@ -327,7 +331,7 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
   const signedAmount = findIn(amountHeaders, new RegExp(`^${SIGNED_AMOUNT_HEADER}$`, "i"));
   const debit = signedAmount === undefined ? findIn(amountHeaders, /^debit|withdraw|money out|paid out|^dr\.?$/i) : undefined;
   const credit = signedAmount === undefined ? findIn(amountHeaders, /^credit|deposit|lodg|money in|paid in|^cr\.?$/i) : undefined;
-  const amount = signedAmount ?? (debit === undefined && credit === undefined
+  const amount = signedAmount ?? (debit === undefined && credit === undefined && !hasDuplicateAmount(header)
     ? findIn(amountHeaders, /^amount$/i, /amount/i, /^value$/i, /value/i)
     : undefined);
   const reference = find(/ref|transaction id|txn id|receipt|^f_?id$/i);

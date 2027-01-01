@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { importCsv, importPdf, parseCsv, parseStatementDate, toCsv, withSignedAmount } from "../dist/index.js";
+import { guessMapping, importCsv, importPdf, parseCsv, parseStatementDate, toCsv, withSignedAmount } from "../dist/index.js";
 
 const fixture = (name) => new URL(`./fixtures/${name}`, import.meta.url);
 const example = new URL("../examples/mobile-money.csv", import.meta.url);
@@ -61,6 +61,29 @@ test("exact Amount takes priority over a Fee Amount column", () => {
   const result = importCsv(csv);
   assert.equal(result.mapping.amount, 3);
   assert.equal(result.parsed[0].signedAmountMinor, 8800n);
+});
+
+test("duplicate Amount headers require an explicit column", () => {
+  for (const columns of ["Amount,Amount", " amount ,AMOUNT"]) {
+    const csv = `Date,Description,${columns}\n2026-04-02,Demo,10,90`;
+    const [header, ...rows] = parseCsv(csv);
+    assert.equal(guessMapping(header, rows).amount, undefined);
+    assert.throws(() => importCsv(csv), (error) => {
+      assert.match(error.message, /multiple Amount columns.*--mapping/i);
+      assert.doesNotMatch(error.message, /Demo|2026|10|90/);
+      return true;
+    });
+    const mapping = { date: 0, description: 1, amount: 3, dateFormat: "YYYY-MM-DD" };
+    const result = importCsv(csv, { mapping });
+    assert.equal(result.parsed[0].signedAmountMinor, 9000n);
+  }
+});
+
+test("balance changes still supply the signed amount with duplicate Amount headers", () => {
+  const csv = "Date,Description,Amount,Amount,Balance Before,Balance After\n2026-04-02,Demo,10,90,120,105";
+  const result = importCsv(csv);
+  assert.equal(result.derivedAmounts, true);
+  assert.equal(result.parsed[0].signedAmountMinor, -1500n);
 });
 
 test("Value Date alone does not count as an amount", () => {
