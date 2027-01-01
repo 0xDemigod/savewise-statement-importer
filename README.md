@@ -8,6 +8,9 @@ Rebuild the static site with `npm ci` and `npm run build:web`. Serve `docs/` loc
 
 ## Ghana wallet CSV examples
 
+[Compare Ghana wallet imports across Actual Budget, Aurum, MoneyMatter and Beancount](https://github.com/EricJunior1/savewise-statement-importer/blob/main/examples/ghana-wallets.md).
+
+
 [Try two synthetic imports in Actual Budget and Actual Bench](examples/momo-lens/README.md). Version 0.3.0 recognizes the complete example headers, optionally after one matching wallet title. MTN-style Amount is signed and excludes separate Fees and Tax. Telecel-style Withdrawn is a debit of either sign and only completed transactions are accepted. Inspect the source before relying on these assumptions. An explicit mapping bypasses these presets. Other layouts still use the generic importer.
 
 Browser bundlers can import `importCsv`, `auditRunningBalances` and `toActualCsv` from `@ericjunior1/statement-importer/csv` without loading the PDF reader. The CLI and PDF instructions below use Node.js.
