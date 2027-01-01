@@ -236,15 +236,8 @@ export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = 
     }
     if (signed === 0n) return errors.push({ rowNumber, message: "Amount is zero", raw });
     const reference = mapping.reference !== undefined ? (raw[mapping.reference] ?? "").trim() || null : null;
-    let balanceMinor: bigint | null = null;
-    const balanceCell = mapping.balance !== undefined ? (raw[mapping.balance] ?? "").trim() : "";
-    if (balanceCell) {
-      try {
-        balanceMinor = parseSigned(balanceCell);
-      } catch {
-        balanceMinor = null; // a malformed balance never blocks the row; it just isn't used to reconcile
-      }
-    }
+    // Check the original cell so trimming cannot hide line breaks.
+    const balanceMinor = mapping.balance === undefined ? null : money(raw[mapping.balance]);
     parsed.push({ rowNumber, localDate: date.localDate, occurredAt: date.at, description, signedAmountMinor: signed, reference, balanceMinor, raw });
   });
   return { parsed, errors };
@@ -400,8 +393,8 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
     return dateColumns[i] || identifier || adjustment || /\bfees?\b/i.test(words) ? "" : normalizeAmountHeader(h);
   });
   const signedAmount = findIn(amountHeaders, SIGNED_AMOUNT_PATTERN);
-  const debit = signedAmount === undefined ? findIn(amountHeaders, /^debit|withdraw|money out|paid out/i) : undefined;
-  const credit = signedAmount === undefined ? findIn(amountHeaders, /^credit|deposit|lodg|money in|paid in/i) : undefined;
+  const debit = signedAmount === undefined ? findIn(amountHeaders, /^debit|withdraw|money out|\bpaid out\b/i) : undefined;
+  const credit = signedAmount === undefined ? findIn(amountHeaders, /^credit|deposit|lodg|money in|\bpaid in\b/i) : undefined;
   const amount = signedAmount ?? (debit === undefined && credit === undefined && !hasDuplicateHeader(header, "amount")
     ? findIn(amountHeaders, /^amount$/i, /amount/i, /^value$/i, /value/i)
     : undefined);

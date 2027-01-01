@@ -306,3 +306,34 @@ test("CLI validates mapping keys without printing statement or mapping data", (t
   assert.equal(split.status, 0, split.stderr);
   assert.equal(JSON.parse(split.stdout).transactions[0].signedAmountMinor, "-1000");
 });
+
+test("Unpaid Invoices is not a Paid In column in either order", () => {
+  for (const [headers, values] of [
+    ["Amount,Unpaid Invoices", "-10,2"],
+    ["Unpaid Invoices,Amount", "2,-10"],
+    ["Amount,Prepaid Outgoings", "-10,2"],
+  ]) {
+    const result = importCsv("Date,Description," + headers + "\n2027-01-01,Demo," + values);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed[0].signedAmountMinor, -1000n);
+  }
+  const split = importCsv("Date,Description,Paid In,Paid Out\n2027-01-01,Demo,2,\n2027-01-02,Demo,,3");
+  assert.deepEqual(split.parsed.map(row => row.signedAmountMinor), [200n, -300n]);
+  const manual = importCsv("Date,Description,Amount,Unpaid Invoices\n2027-01-01,Demo,-10,2", {
+    mapping: { date: 0, description: 1, amount: 3, dateFormat: "YYYY-MM-DD" },
+  });
+  assert.equal(manual.parsed[0].signedAmountMinor, 200n);
+});
+
+test("a multiline optional balance cannot certify a running balance", () => {
+  for (const value of ["\r110", "110\n", "110\r\n", "110\u2028"]) {
+    const result = fromRows('2026-01-01,Deposit,10,"' + value + '"', second);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed.length, 2);
+    assert.equal(result.parsed[0].balanceMinor, null);
+    assert.equal(result.parsed[0].raw[3], value);
+    assert.equal(auditRunningBalances(result.parsed).status, "inconclusive");
+  }
+  const valid = fromRows("2026-01-01,Deposit,10, 110 ", second);
+  assert.equal(auditRunningBalances(valid.parsed).status, "balanced");
+});
