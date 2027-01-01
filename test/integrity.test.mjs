@@ -246,6 +246,46 @@ test("CLI accepts repeated identical valid date formats and keeps single-option 
   assert.match(invalid.stderr, /--date-format must be YYYY-MM-DD/);
 });
 
+test("CLI rejects conflicting --format and --mapping options before reading any file", () => {
+  const directory = mkdtempSync(join(tmpdir(), "savewise-repeated-"));
+  try {
+    const first = join(directory, "private-a.json");
+    const second = join(directory, "private-b.json");
+    for (const [option, a, b, name] of [
+      ["--format", "actual-csv", "json", "output format"],
+      ["--mapping", first, second, "mapping file"],
+    ]) {
+      for (const pair of [[a, b], [b, a], [a, b, a]]) {
+        const result = spawnSync(process.execPath, [
+          fileURLToPath(new URL("../dist/cli.js", import.meta.url)), join(directory, "missing.csv"),
+          ...pair.flatMap(value => [option, value]),
+        ], { encoding: "utf8" });
+        assert.equal(result.status, 1);
+        assert.equal(result.stdout, "");
+        assert.equal(result.stderr, `statement-importer: Conflicting ${option} options. Specify a single ${name}.\n`);
+      }
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("CLI accepts repeated identical --format and --mapping options and defaults to JSON", () => {
+  const mapping = fileURLToPath(new URL("../examples/mapping.json", import.meta.url));
+  const run = (...args) => {
+    const result = cli("../examples/headerless.csv", "--no-header", ...args);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  const single = run("--mapping", mapping);
+  assert.equal(JSON.parse(single).transactions.length, 2);
+  assert.equal(run("--mapping", mapping, `--mapping=${mapping}`), single);
+  assert.equal(run("--mapping", mapping, "--format", "json"), single);
+  const csv = run("--mapping", mapping, "--format", "csv");
+  assert.notEqual(csv, single);
+  assert.equal(run("--mapping", mapping, "--format", "csv", "--format=csv"), csv);
+});
+
 test("CLI keeps both payments in the headerless quickstart", () => {
   const mapping = fileURLToPath(new URL("../examples/mapping.json", import.meta.url));
   const result = cli("../examples/headerless.csv", "--no-header", "--mapping", mapping);
