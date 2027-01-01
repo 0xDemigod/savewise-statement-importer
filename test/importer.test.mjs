@@ -908,3 +908,27 @@ test("unrelated headings do not supply references", () => {
   const result = importCsv("Date,Description,Amount,Preference,Refund,Transaction Identity,Receipted\n2026-04-02,Demo,10,Blue,No,Demo,Yes");
   assert.equal(result.parsed[0].reference, null);
 });
+
+test("DR Amount and CR Amount preserve direction in both orders", () => {
+  for (const [heading, debit, credit] of [
+    ["DR Amount,CR Amount", "10,0", "0,15"],
+    ["cr amount,dr amount", "0,10", "15,0"],
+    ["DR. Amount,CR. Amount", "10,", ",15"],
+  ]) {
+    const input = ["Date,Description," + heading, "2026-01-01,A," + debit,
+      "2026-01-02,B," + credit, "2026-01-03,C,1,2"].join("\n");
+    const result = importCsv(input);
+    assert.deepEqual(result.parsed.map(row => row.signedAmountMinor), [-1000n, 1500n]);
+    assert.deepEqual(result.errors.map(row => row.rowNumber), [3]);
+    assert.match(result.errors[0].message, /both debit and credit/);
+  }
+});
+
+test("DR and CR aliases respect explicit mappings and signed amounts", () => {
+  const input = "Date,Description,DR Amount,CR Amount,Signed amount\n2026-01-01,A,12,0,7";
+  assert.equal(importCsv(input).parsed[0].signedAmountMinor, 700n);
+  const mapping = { date: 0, description: 1, debit: 2, credit: 3, dateFormat: "YYYY-MM-DD" };
+  assert.equal(importCsv(input, { mapping }).parsed[0].signedAmountMinor, -1200n);
+  assert.throws(() => importCsv("Date,Description,DR Amount,Debit,CR Amount\n2026-01-01,A,10,0,0"), /Multiple Debit/);
+  assert.throws(() => importCsv("Date,Description,CR Amount,CR Amount\n2026-01-01,A,10,0"), /Multiple Credit/);
+});

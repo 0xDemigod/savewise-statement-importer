@@ -360,8 +360,15 @@ export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } 
   return [[...header, SIGNED_AMOUNT_HEADER], ...out];
 }
 
+function normalizeAmountHeader(header: string): string {
+  const name = header.trim().toLowerCase();
+  if (/^dr\.?(?:\s+amount)?$/.test(name)) return "debit";
+  if (/^cr\.?(?:\s+amount)?$/.test(name)) return "credit";
+  return name;
+}
+
 export function hasDuplicateHeader(header: string[], name: "amount" | "balance" | "date" | "debit" | "credit" | "reference"): boolean {
-  return header.filter((h) => h.trim().toLowerCase() === name).length > 1;
+  return header.filter((h) => normalizeAmountHeader(h) === name).length > 1;
 }
 
 /** Guess a column mapping from header names and the first data rows. */
@@ -386,11 +393,11 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
       || /^(?:credit|debit)\s+card$/i.test(words.trim());
     const label = words.trim().replace(/\s*\((?:[a-z]{3}|GH₵|[%$€£₵])\)$/i, "");
     const adjustment = /^(?:tax|discount)(?:[\s-]+(?:amount|value))?$/i.test(label);
-    return dateColumns[i] || identifier || adjustment || /\bfees?\b/i.test(words) ? "" : h;
+    return dateColumns[i] || identifier || adjustment || /\bfees?\b/i.test(words) ? "" : normalizeAmountHeader(h);
   });
   const signedAmount = findIn(amountHeaders, new RegExp(`^${SIGNED_AMOUNT_HEADER}$`, "i"));
-  const debit = signedAmount === undefined ? findIn(amountHeaders, /^debit|withdraw|money out|paid out|^dr\.?$/i) : undefined;
-  const credit = signedAmount === undefined ? findIn(amountHeaders, /^credit|deposit|lodg|money in|paid in|^cr\.?$/i) : undefined;
+  const debit = signedAmount === undefined ? findIn(amountHeaders, /^debit|withdraw|money out|paid out/i) : undefined;
+  const credit = signedAmount === undefined ? findIn(amountHeaders, /^credit|deposit|lodg|money in|paid in/i) : undefined;
   const amount = signedAmount ?? (debit === undefined && credit === undefined && !hasDuplicateHeader(header, "amount")
     ? findIn(amountHeaders, /^amount$/i, /amount/i, /^value$/i, /value/i)
     : undefined);
