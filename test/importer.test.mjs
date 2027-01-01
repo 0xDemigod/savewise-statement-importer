@@ -32,6 +32,24 @@ test("CSV ignores quoted newlines when locating an unfinished final field", () =
     new SyntaxError("CSV ends inside a quoted field (record 3)"));
 });
 
+test("data row numbers skip blank records and count multiline fields once", async () => {
+  const raw = await readFile(fixture("record-numbering.csv"), "utf8");
+  const result = importCsv(raw);
+  assert.deepEqual(result.parsed.map(row => [row.rowNumber, row.localDate, row.description, row.signedAmountMinor]), [
+    [1, "2026-04-01", "Demo line one\nDemo line two", 1000n],
+    [3, "2026-04-03", "Payment", -567n],
+  ]);
+  assert.deepEqual(result.errors.map(row => row.rowNumber), [2]);
+  assert.throws(() => parseCsv(raw.replace("Demo,bad", 'Demo,"bad"x')),
+    new SyntaxError("Unexpected character after a quoted CSV field (record 4)"));
+  const json = cli(fixture("record-numbering.csv"));
+  assert.equal(json.status, 2, json.stderr);
+  assert.deepEqual(JSON.parse(json.stdout).errors.map(row => row.rowNumber), [2]);
+  const strict = cli(fixture("record-numbering.csv"), "--format", "actual-csv");
+  assert.equal(strict.status, 2, strict.stderr);
+  assert.equal(strict.stdout, "");
+});
+
 test("signed Ghanaian money, exact minor units and bad dates", () => {
   const result = importCsv('Date,Description,Amount,Balance\n2026-01-02,Deposit,"GHS 1,234.56",1500\n2026-01-03,Purchase,10.01DR,1489.99\n2026-02-30,Invalid,50,1');
   assert.deepEqual(result.parsed.map((row) => row.signedAmountMinor), [123456n, -1001n]);
