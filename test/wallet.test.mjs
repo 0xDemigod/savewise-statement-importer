@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { importCsv, auditRunningBalances, toActualCsv } from "@ericjunior1/statement-importer/csv";
+import { importCsv, auditRunningBalances, toActualCsv, parseCsv } from "@ericjunior1/statement-importer/csv";
 const fixture = name => readFileSync(new URL("../examples/momo-lens/" + name + "-synthetic.csv", import.meta.url), "utf8");
 const mtn = fixture("mtn"), tel = fixture("telecel");
 for (const [text, count, net] of [[mtn,24,526625n],[tel,8,80850n]]) {
@@ -24,6 +24,16 @@ test("preserves raw withdrawals, scale and reference while deducting separate ch
   assert.equal(importCsv(tel.replace(",-200,",",200,")).parsed[1].signedAmountMinor,-20000n);
   assert.equal(importCsv(mtn).parsed[1].signedAmountMinor,-45300n);
   assert.equal(importCsv(mtn.replace("3.00,0.00,2747","3.00,0.20,2747")).parsed[1].signedAmountMinor,-45320n);
+});
+test("preserves leading zeros in a Telecel receipt ID through Actual CSV export", () => {
+  const reference = "0000010000000003";
+  const result = importCsv(tel.replace("SYN-TEL-001", reference));
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.parsed[0].reference, reference);
+
+  const [header, firstRow] = parseCsv(toActualCsv(result));
+  assert.equal(header[3], "Reference");
+  assert.equal(firstRow[3], reference);
 });
 test("bad rows stop Actual exports", () => {
   for (const text of [tel.replace("Completed","Failed"),tel.replace(",0,-200,",",3,-200,"),
