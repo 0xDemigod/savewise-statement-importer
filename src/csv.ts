@@ -253,6 +253,19 @@ export function moneyOutColumns(rows: string[][], columns: number): boolean[] {
   return Array.from({ length: columns }, (_, i) => rows.some((r) => looksLikeMoneyOut(r[i] ?? "")));
 }
 
+// Patterns are tried in order: an earlier pattern wins over a column further left.
+function findIn(headers: string[], ...patterns: RegExp[]): number | undefined {
+  for (const p of patterns) {
+    const i = headers.findIndex((h) => p.test(h.trim()));
+    if (i >= 0) return i;
+  }
+  return undefined;
+}
+
+function descriptionColumn(header: string[]): number | undefined {
+  return findIn(header, /^description$/i, /descr|narrat|details|particular|memo|remark/i, /^trans(action|\.)?\s*type$/i);
+}
+
 export const UNLISTED_CHANGE = "Balance change not listed on the statement";
 
 /**
@@ -297,7 +310,7 @@ export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } 
 
   const dateCol = header.findIndex((h) => /date/i.test(h));
   const amountCol = header.findIndex((h) => /^amount$/i.test(h.trim()));
-  const descCol = [/descr|narrat|details|particular|memo|remark/i, /^trans(action|\.)?\s*type$/i].map((re) => header.findIndex((h) => re.test(h.trim()))).find((i) => i >= 0) ?? -1;
+  const descCol = descriptionColumn(header);
   const extra = new Map<number, string[][]>(); // rows to add just before (in time) body[i]
   let prevAfter: bigint | null = null;
   let pending: number[] = [];
@@ -322,7 +335,7 @@ export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } 
       } else {
         const row = header.map(() => "");
         if (dateCol >= 0) row[dateCol] = body[i][dateCol];
-        if (descCol >= 0) row[descCol] = UNLISTED_CHANGE;
+        if (descCol !== undefined) row[descCol] = UNLISTED_CHANGE;
         row[before] = minorToDecimalString(prevAfter!);
         row[after] = minorToDecimalString(bal[i].b!);
         extra.set(i, [[...row, minorToDecimalString(gap)]]);
@@ -347,14 +360,6 @@ export function hasDuplicateHeader(header: string[], name: "amount" | "balance" 
 
 /** Guess a column mapping from header names and the first data rows. */
 export function guessMapping(header: string[], sample: string[][]): Partial<ColumnMapping> {
-  // Patterns are tried in order: an earlier pattern wins over a column further left.
-  const findIn = (headers: string[], ...patterns: RegExp[]) => {
-    for (const p of patterns) {
-      const i = headers.findIndex((h) => p.test(h.trim()));
-      if (i >= 0) return i;
-    }
-    return undefined;
-  };
   const find = (...patterns: RegExp[]) => findIn(header, ...patterns);
   const dateColumns = header.map((h) => {
     const name = h.trim().replace(/([a-z0-9])([A-Z])/g, "$1 $2");
@@ -365,7 +370,7 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
   const date = hasDuplicateHeader(header, "date") ? undefined
     : find(/^(transaction |txn |trans\.? |value |posting )?date$/i)
     ?? (firstDate === -1 ? undefined : firstDate);
-  const description = find(/descr|narrat|details|particular|memo|remark/i, /^trans(action|\.)?\s*type$/i);
+  const description = descriptionColumn(header);
   // A numeric card or deposit identifier is not a debit or credit.
   const amountHeaders = header.map((h, i) => {
     const words = h.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ");
