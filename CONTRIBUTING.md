@@ -11,7 +11,7 @@ Use invented names, numbers, dates, references and amounts. Never attach a real 
 Fork the repository, clone your fork and run these commands from the root with Node.js 22 or 24 and npm.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm test
 node dist/cli.js examples/headerless.csv --no-header --mapping examples/mapping.json
 ```
@@ -48,3 +48,23 @@ The second command exercises the mapped example. The final command verifies one 
 ## Release checks for maintainers
 
 Run `npm test` and `npm pack --dry-run`, inspect package contents and verify the npm scope. Test the tarball in a clean install before publishing.
+
+## Security and financial review
+
+Use the maintainer section of the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) when reviewing. Submit a GitHub review identifying the commit, tests run and outstanding risks. Review any new commits before merging. For first-time contributors, inspect the workflow and scripts before authorizing the run.
+
+Run these checks from the repository root on Node 24 after inspecting the diff.
+
+```sh
+node scripts/scan-lock.mjs
+npm ci --ignore-scripts
+npm audit signatures
+npm audit --audit-level=moderate
+npm test
+npm run build:web
+npm pack --dry-run
+```
+
+The scanner sends only locked npm package names and versions to [OSV](https://osv.dev/). It rejects known MAL reports, missing SHA-512 integrity, unexpected tarball sources and new install hooks. The existing esbuild hook is recognized but install scripts stay disabled in CI. Review changes to that exception. A missing response must be retried before merging. Registry signatures establish provenance and do not guarantee safe behavior.
+
+Each PR also receives GitHub dependency review. CI rechecks main after merges and runs a weekly scan. For a financial change, calculate expected values separately from the parser, then run `npm run build` and `node --test test/financial-accuracy.test.mjs`. Keep all examples fictional.
