@@ -1,5 +1,5 @@
 import { mapRows, type ColumnMapping, type DateFormat } from "./csv.js";
-import { parseAmountToMinor } from "./money.js";
+import { MAX_MINOR, parseAmountToMinor } from "./money.js";
 import type { ImportResult } from "./browser.js";
 
 const mtn = "Date & Time,Payment Type,To/From,Account Name,Amount,Fees,Tax,Balance,Transaction ID,Reference";
@@ -37,6 +37,7 @@ export function walletCsv(rows: string[][], dateFormat?: DateFormat): ImportResu
         if (row.signedAmountMinor > 0n && charges >= row.signedAmountMinor)
           throw new Error("Charges equal or exceed incoming amount");
         row.signedAmountMinor -= charges;
+        if (row.signedAmountMinor < -MAX_MINOR) throw new Error("Amount is too large after fees and tax");
       }
       result.parsed.push({ ...row, rowNumber, raw });
     } catch (error) {
