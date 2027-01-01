@@ -68,6 +68,9 @@ export function auditRunningBalances(
   rows: readonly ParsedRow[],
   { order = inferOrder(rows) }: { order?: BalanceOrder | null } = {},
 ): BalanceAudit {
+  if (order !== null && order !== "oldest-first" && order !== "newest-first") {
+    throw new TypeError("Balance order must be oldest-first, newest-first or null.");
+  }
   const transitions = Math.max(0, rows.length - 1);
   if (order === null) {
     return {
