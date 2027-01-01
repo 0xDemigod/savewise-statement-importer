@@ -12,6 +12,7 @@ const usage = `Usage: statement-importer <file.csv|file.pdf> [options]
   --format json|csv|actual-csv   Output format (default: json)
   --mapping PATH                 JSON file with an explicit zero-based column mapping
   --date-format FORMAT           Override inferred date order
+  --delimiter CHAR               CSV input only (default: comma). Quote ';' in your shell.
   --no-header                    CSV input has no header (requires --mapping)
   --verify-balances              Export only if consecutive balances reconcile
   --balance-order ORDER          oldest-first or newest-first (with --verify-balances)
@@ -76,6 +77,7 @@ async function main(): Promise<void> {
     allowPositionals: true,
     options: {
       format: { type: "string", default: "json" },
+      delimiter: { type: "string", multiple: true },
       mapping: { type: "string" },
       "date-format": { type: "string", multiple: true },
       "verify-balances": { type: "boolean" },
@@ -118,6 +120,15 @@ async function main(): Promise<void> {
   const extension = extname(path).toLowerCase();
   if (extension !== ".csv" && extension !== ".pdf") throw new Error("Use a .csv or .pdf input file.");
   if (values["no-header"] && extension === ".pdf") throw new Error("--no-header is for CSV only.");
+  const delimiters = values.delimiter ?? [];
+  const delimiter = delimiters[0];
+  if (delimiter !== undefined && extension === ".pdf") throw new Error("--delimiter is for CSV only.");
+  if (delimiters.some(value => value !== delimiter)) {
+    throw new Error("Conflicting --delimiter options. Specify a single delimiter.");
+  }
+  if (delimiter !== undefined && delimiter !== "," && delimiter !== ";") {
+    throw new Error("--delimiter must be ',' or ';'.");
+  }
   let mapping: ColumnMapping | undefined;
   if (values.mapping !== undefined) {
     if (values.mapping === "") {
@@ -150,7 +161,7 @@ async function main(): Promise<void> {
   const bytes = await readStatement(path);
   const result = extension === ".pdf"
     ? await importPdf(bytes, { mapping, dateFormat, password: process.env.STATEMENT_PDF_PASSWORD })
-    : importCsv(new TextDecoder("utf-8", { fatal: true }).decode(bytes), { mapping, dateFormat, hasHeader: !values["no-header"] });
+    : importCsv(new TextDecoder("utf-8", { fatal: true }).decode(bytes), { mapping, dateFormat, delimiter, hasHeader: !values["no-header"] });
   if (result.errors.length > 0 && (verifyBalances || values.format === "actual-csv")) {
     reportRejectedRows(result.errors);
     return;

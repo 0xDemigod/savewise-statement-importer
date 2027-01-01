@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { auditRunningBalances, guessMapping, importCsv, parseCsv, tableFromPdfWords, toActualCsv } from "../dist/index.js";
 
@@ -379,4 +379,37 @@ test("a multiline optional balance cannot certify a running balance", () => {
   }
   const valid = fromRows("2026-01-01,Deposit,10, 110 ", second);
   assert.equal(auditRunningBalances(valid.parsed).status, "balanced");
+});
+
+test("CLI accepts semicolon input and preserves quoted semicolons", t => {
+  const dir = mkdtempSync(join(tmpdir(), "savewise-delimiter-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = pathToFileURL(join(dir, "demo.csv"));
+  writeFileSync(file, 'Date;Description;Amount;Reference\n2027-01-01;"Demo; test";10;ABC');
+  const result = cli(file, "--delimiter", ";");
+  assert.equal(result.status, 0, result.stderr);
+  const [row] = JSON.parse(result.stdout).transactions;
+  assert.equal(row.description, "Demo; test");
+  assert.equal(row.signedAmountMinor, "1000");
+  assert.equal(row.reference, "ABC");
+});
+
+test("CLI defaults to comma and accepts explicit comma input", () => {
+  const file = "../examples/mobile-money.csv";
+  const result = cli(file, "--delimiter=,");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, cli(file).stdout);
+});
+
+test("CLI rejects unsupported, conflicting and PDF delimiters before reading input", () => {
+  for (const [file, args, message] of [
+    ["demo.csv", ["--delimiter", "|"], /--delimiter must be/],
+    ["demo.csv", ["--delimiter=,", "--delimiter", ";"], /Conflicting --delimiter/],
+    ["demo.pdf", ["--delimiter", ","], /--delimiter is for CSV only/],
+  ]) {
+    const result = cli(file, ...args);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, message);
+  }
 });
