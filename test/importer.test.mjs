@@ -298,6 +298,54 @@ test("transaction amount labels mentioning tax refunds or discounts are not excl
   }
 });
 
+test("Amount Paid wins over charge, commission, withholding tax and amount-code headings", () => {
+  for (const [heading, other, paid] of [
+    ["Service Charge Amount", 2, 70],
+    ["Transaction Amount Code", 123, 70],
+    ["Commission Amount", 1, 35],
+    ["Withholding Tax Amount", 1, 35],
+    ["ServiceChargeAmount", 2, 70],
+    ["TRANSACTION_AMOUNT_CODE", 123, 70],
+    ["Commission-Amount", 1, 35],
+    ["Withholding Tax Amount (GHS)", 1, 35],
+  ]) {
+    for (const [columns, values, amount] of [
+      [`${heading},Amount Paid`, `${other},${paid}`, 3],
+      [`Amount Paid,${heading}`, `${paid},${other}`, 2],
+    ]) {
+      const csv = `Date,Description,${columns}\n2026-01-01,Demo,${values}`;
+      const result = importCsv(csv);
+      assert.deepEqual(result.errors, [], columns);
+      assert.equal(result.mapping.amount, amount, columns);
+      assert.equal(result.parsed[0].localDate, "2026-01-01");
+      assert.equal(result.parsed[0].signedAmountMinor, BigInt(paid) * 100n);
+      const mapping = { date: 0, description: 1, amount: amount === 3 ? 2 : 3, dateFormat: "YYYY-MM-DD" };
+      assert.equal(importCsv(csv, { mapping }).parsed[0].signedAmountMinor, BigInt(other) * 100n);
+    }
+  }
+});
+
+test("charge, commission, withholding tax and amount-code headings alone require a mapping", () => {
+  for (const heading of ["Service Charge Amount", "Transaction Amount Code", "Commission Amount", "Withholding Tax Amount"]) {
+    const csv = `Date,Description,${heading}\n2026-01-01,Demo,12`;
+    const [header, ...rows] = parseCsv(csv);
+    assert.equal(guessMapping(header, rows).amount, undefined, heading);
+    assert.throws(() => importCsv(csv), /Provide a mapping/);
+    const mapping = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
+    const explicit = importCsv(csv, { mapping });
+    assert.deepEqual(explicit.errors, []);
+    assert.equal(explicit.parsed[0].signedAmountMinor, 1200n);
+  }
+});
+
+test("charge and commission exclusions do not hide distinct transaction amount labels", () => {
+  for (const heading of ["Service Charge Refund Amount", "Commission Paid Amount", "Withholding Tax Refund Amount", "Transaction Amount"]) {
+    const result = importCsv(`Date,Description,${heading}\n2026-01-01,Demo,35`);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed[0].signedAmountMinor, 3500n);
+  }
+});
+
 test("duplicate Date headers require an explicit column", () => {
   for (const columns of ["Date,Date", " date ,DATE"]) {
     const csv = `${columns},Description,Amount\n2026-04-01,2026-04-02,Demo,12`;
