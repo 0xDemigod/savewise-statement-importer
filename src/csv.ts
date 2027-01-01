@@ -223,6 +223,10 @@ export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = 
         }
         signed = parseSigned(raw[mapping.amount] ?? "");
       } else {
+        if (mapping.debit !== undefined && mapping.credit !== undefined) {
+          if (raw[mapping.debit] === undefined) return errors.push({ rowNumber, message: "Missing mapped debit field", raw });
+          if (raw[mapping.credit] === undefined) return errors.push({ rowNumber, message: "Missing mapped credit field", raw });
+        }
         const debit = raw[mapping.debit ?? -1] ?? "";
         const credit = raw[mapping.credit ?? -1] ?? "";
         const debitMinor = parseSplit(debit, "dr");
