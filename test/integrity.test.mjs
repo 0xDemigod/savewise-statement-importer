@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { auditRunningBalances, guessMapping, importCsv, parseCsv, tableFromPdfWords, toActualCsv } from "../dist/index.js";
@@ -162,4 +163,46 @@ test("CLI --version prints the package version without a statement file", () => 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, `${version}\n`);
   assert.equal(result.stderr, "");
+});
+
+test("CLI validates mapping keys without printing statement or mapping data", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "savewise-mapping-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const statement = join(directory, "demo.csv");
+  const config = join(directory, "map.json");
+  writeFileSync(statement, "Date,Description,Amount,Reference,Balance\n2026-04-01,Demo,10,ABC,20\n");
+  const invoke = (mapping) => {
+    writeFileSync(config, JSON.stringify(mapping));
+    return spawnSync(process.execPath, [
+      fileURLToPath(new URL("../dist/cli.js", import.meta.url)), statement, "--mapping", config,
+    ], { encoding: "utf8" });
+  };
+  const signed = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
+  for (const mapping of [
+    { ...signed, referance: 3 },
+    { ...signed, reference: 3, unexpected: "fictional-value" },
+    { ...signed, ["__proto__"]: "fictional-value" },
+  ]) {
+    const result = invoke(mapping);
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /--mapping.*unknown key/i);
+    assert.match(result.stderr, /reference/);
+    assert.doesNotMatch(result.stderr, /fictional-value|ABC|Demo|referance|__proto__/);
+  }
+  const corrected = invoke({ ...signed, reference: 3, balance: 4 });
+  assert.equal(corrected.status, 0, corrected.stderr);
+  const { transactions, errors } = JSON.parse(corrected.stdout);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(transactions.map(row => [row.reference, row.signedAmountMinor, row.balanceMinor]), [
+    ["ABC", "1000", "2000"],
+  ]);
+  const omitted = invoke(signed);
+  assert.equal(omitted.status, 0, omitted.stderr);
+  assert.equal(JSON.parse(omitted.stdout).transactions[0].reference, null);
+
+  writeFileSync(statement, "Date,Description,Debit,Credit,Reference\n2026-04-01,Demo,10,,ABC\n");
+  const split = invoke({ date: 0, description: 1, debit: 2, credit: 3, reference: 4, dateFormat: "YYYY-MM-DD" });
+  assert.equal(split.status, 0, split.stderr);
+  assert.equal(JSON.parse(split.stdout).transactions[0].signedAmountMinor, "-1000");
 });
