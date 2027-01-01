@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { importCsv, auditRunningBalances, toActualCsv, parseCsv } from "@ericjunior1/statement-importer/csv";
 const fixture = name => readFileSync(new URL("../examples/momo-lens/" + name + "-synthetic.csv", import.meta.url), "utf8");
 const mtn = fixture("mtn"), tel = fixture("telecel");
@@ -25,6 +29,70 @@ test("preserves raw withdrawals, scale and reference while deducting separate ch
   assert.equal(importCsv(mtn).parsed[1].signedAmountMinor,-45300n);
   assert.equal(importCsv(mtn.replace("3.00,0.00,2747","3.00,0.20,2747")).parsed[1].signedAmountMinor,-45320n);
 });
+function walletLinebreakCases(line, leading = false) {
+  const broken = amount => leading ? line + amount : amount + line;
+  return [
+    { text: mtn.replace(",3.00,0.00,2747.00,", `,"${broken("3.00")}",0.00,2747.00,`), index: 5, raw: broken("3.00"), count: 24 },
+    { text: mtn.replace(",3.00,0.00,2747.00,", `,3.00,"${broken("0.00")}",2747.00,`), index: 6, raw: broken("0.00"), count: 24 },
+    { text: tel.replace(",0,-200,1300,", `,0,"${broken("-200")}",1300,`), index: 6, raw: broken("-200"), count: 8 },
+  ];
+}
+
+test("wallet amount cells reject CR and LF before trimming charges or withdrawals", () => {
+  for (const line of ["\r", "\n", "\r\n"]) {
+    for (const leading of [false, true]) {
+      for (const { text, index, raw, count } of walletLinebreakCases(line, leading)) {
+        const result = importCsv(text);
+        assert.equal(result.parsed.length, count - 1);
+        assert.deepEqual(result.errors.map(row => [row.rowNumber, row.message]), [[2, "Amount must be on one line"]]);
+        assert.equal(result.errors[0].raw[index], raw);
+        assert.equal(result.parsed.some(row => row.rowNumber === 2), false);
+        assert.throws(() => toActualCsv(result), /requires every source row/);
+      }
+    }
+  }
+});
+
+test("wallet amount validation preserves ordinary spaces, negative withdrawals and multiline descriptions", () => {
+  const mtnResult = importCsv(mtn
+    .replace(",3.00,0.00,2747.00,", '," 3.00 "," 0.20 ",2747.00,')
+    .replace("Kofi Boateng", '"Kofi\nBoateng"'));
+  assert.deepEqual(mtnResult.errors, []);
+  assert.equal(mtnResult.parsed[1].signedAmountMinor, -45320n);
+  assert.equal(mtnResult.parsed[1].description, "Kofi\nBoateng");
+  assert.deepEqual(mtnResult.parsed[1].raw.slice(5, 7), [" 3.00 ", " 0.20 "]);
+
+  for (const withdrawal of [" -200 ", " 200 "]) {
+    const telResult = importCsv(tel
+      .replace(",0,-200,1300,", `,0,"${withdrawal}",1300,`)
+      .replace("GhIPSS P2P transfer to 0240000012", '"GhIPSS P2P\ntransfer"'));
+    assert.deepEqual(telResult.errors, []);
+    assert.equal(telResult.parsed[1].signedAmountMinor, -20000n);
+    assert.equal(telResult.parsed[1].description, "GhIPSS P2P\ntransfer");
+    assert.equal(telResult.parsed[1].raw[6], withdrawal);
+  }
+});
+
+test("CLI wallet multiline amounts refuse strict Actual export without writing transactions", t => {
+  const directory = mkdtempSync(join(tmpdir(), "savewise-wallet-linebreak-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const statement = join(directory, "synthetic.csv");
+  const cli = (text, ...args) => {
+    writeFileSync(statement, text);
+    return spawnSync(process.execPath, [fileURLToPath(new URL("../dist/cli.js", import.meta.url)), statement, ...args], { encoding: "utf8" });
+  };
+  for (const { text, count } of walletLinebreakCases("\n")) {
+    const result = cli(text);
+    assert.equal(result.status, 2, result.stderr);
+    const { transactions, errors } = JSON.parse(result.stdout);
+    assert.equal(transactions.length, count - 1);
+    assert.deepEqual(errors, [{ rowNumber: 2, message: "Amount must be on one line" }]);
+    const strict = cli(text, "--format", "actual-csv");
+    assert.equal(strict.status, 2, strict.stderr);
+    assert.equal(strict.stdout, "");
+  }
+});
+
 test("checks the MTN withdrawal limit after deducting fees and tax", () => {
   const result = importCsv([
     "Date & Time,Payment Type,To/From,Account Name,Amount,Fees,Tax,Balance,Transaction ID,Reference",
