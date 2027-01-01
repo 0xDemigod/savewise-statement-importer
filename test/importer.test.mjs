@@ -331,3 +331,13 @@ test("split amounts reject markers for the opposite column", () => {
   assert.match(result.errors[1].message, /Credit column.*DR/);
   assert.throws(() => toActualCsv(result), /requires every source row/);
 });
+
+test("transaction direction checks leave balance columns alone", () => {
+  const stated = importCsv("Date,Description,Amount,Balance\n2026-04-02,Demo,-50,-100.00 CR");
+  assert.deepEqual(stated.errors, []);
+  assert.equal(stated.parsed[0].balanceMinor, -10000n);
+
+  const derived = importCsv("Date,Description,Balance Before,Balance After\n2026-04-02,Demo,-100.00 CR,-150.00");
+  assert.deepEqual(derived.errors, []);
+  assert.equal(derived.parsed[0].signedAmountMinor, -5000n);
+});
