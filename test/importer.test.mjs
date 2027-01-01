@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { guessMapping, importCsv, importPdf, parseCsv, parseStatementDate, toCsv, withSignedAmount } from "../dist/index.js";
+import { guessMapping, importCsv, importPdf, parseCsv, parseStatementDate, toActualCsv, toCsv, withSignedAmount } from "../dist/index.js";
 
 const fixture = (name) => new URL(`./fixtures/${name}`, import.meta.url);
 const example = new URL("../examples/mobile-money.csv", import.meta.url);
@@ -296,4 +296,38 @@ test("derived amounts distinguish malformed balances from unchanged balances", (
   const explicit = importCsv(csv.split("\n").slice(0, 3).join("\n"), { mapping });
   assert.deepEqual(explicit.errors, []);
   assert.deepEqual(explicit.parsed.map((r) => r.signedAmountMinor), [5000n, 2500n]);
+});
+
+test("signed amounts reject conflicting credit and debit markers", () => {
+  const amounts = ["-12 CR", "-12", "(12) CR", "12 DR", "+12 DR", "12 cR.", "(12) DR", "+12 CR"];
+  const rows = amounts.map(amount => `2026-04-02,Demo,${amount}`);
+  const result = importCsv(["Date,Description,Amount", ...rows].join("\n"));
+  assert.deepEqual(result.parsed.map(row => [row.rowNumber, row.signedAmountMinor]), [
+    [2, -1200n], [4, -1200n], [6, 1200n], [7, -1200n], [8, 1200n],
+  ]);
+  assert.deepEqual(result.errors.map(row => row.rowNumber), [1, 3, 5]);
+  for (const error of result.errors) {
+    assert.match(error.message, /sign conflicts.*marker/i);
+    assert.ok(!error.message.includes(amounts[error.rowNumber - 1]));
+  }
+  assert.throws(() => toActualCsv(result), /requires every source row/);
+});
+
+test("split amounts reject markers for the opposite column", () => {
+  const result = importCsv([
+    "Date,Description,Debit,Credit",
+    "2026-04-02,Demo,9,",
+    "2026-04-02,Demo,9 CR,",
+    "2026-04-02,Demo,GHS 1 234.56 DR,",
+    "2026-04-02,Demo,,9 DR",
+    "2026-04-02,Demo,,9",
+    "2026-04-02,Demo,,2 345.67 cR.",
+  ].join("\n"));
+  assert.deepEqual(result.parsed.map(row => [row.rowNumber, row.signedAmountMinor]), [
+    [1, -900n], [3, -123456n], [5, 900n], [6, 234567n],
+  ]);
+  assert.deepEqual(result.errors.map(row => row.rowNumber), [2, 4]);
+  assert.match(result.errors[0].message, /Debit column.*CR/);
+  assert.match(result.errors[1].message, /Credit column.*DR/);
+  assert.throws(() => toActualCsv(result), /requires every source row/);
 });

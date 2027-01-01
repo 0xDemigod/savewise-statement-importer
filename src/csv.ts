@@ -131,19 +131,26 @@ function cleanAmount(value: string): { v: string; marker: "dr" | "cr" | null } {
 }
 
 function parseSigned(value: string): bigint {
-  const cleaned = cleanAmount(value);
-  let v = cleaned.v;
-  let negative = cleaned.marker === "dr";
-  if (/^\(.*\)$/.test(v)) {
-    negative = true;
-    v = v.slice(1, -1);
+  const { v: amount, marker } = cleanAmount(value);
+  const parenthesized = /^\(.*\)$/.test(amount);
+  let v = parenthesized ? amount.slice(1, -1) : amount;
+  const negative = parenthesized || v.startsWith("-");
+  if ((negative && marker === "cr") || (!negative && v.startsWith("+") && marker === "dr")) {
+    throw new MoneyParseError("Amount sign conflicts with its CR/DR marker; review the transaction direction");
   }
-  if (v.startsWith("-")) {
-    negative = true;
-    v = v.slice(1);
-  } else if (v.startsWith("+")) v = v.slice(1);
+  if (v.startsWith("-") || v.startsWith("+")) v = v.slice(1);
   const minor = parseAmountToMinor(v);
-  return negative ? -minor : minor;
+  return negative || marker === "dr" ? -minor : minor;
+}
+
+function parseSplit(value: string, expected: "dr" | "cr"): bigint {
+  const { v, marker } = cleanAmount(value);
+  if (marker && marker !== expected) {
+    throw new MoneyParseError(expected === "dr"
+      ? "Debit column has a CR marker; review the transaction direction"
+      : "Credit column has a DR marker; review the transaction direction");
+  }
+  return parseAmountToMinor(v);
 }
 
 export type ParsedRow = {
@@ -206,8 +213,8 @@ export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = 
       } else {
         const debit = (raw[mapping.debit ?? -1] ?? "").trim();
         const credit = (raw[mapping.credit ?? -1] ?? "").trim();
-        const debitMinor = debit ? parseAmountToMinor(cleanAmount(debit).v) : 0n;
-        const creditMinor = credit ? parseAmountToMinor(cleanAmount(credit).v) : 0n;
+        const debitMinor = debit ? parseSplit(debit, "dr") : 0n;
+        const creditMinor = credit ? parseSplit(credit, "cr") : 0n;
         if (debitMinor && creditMinor) return errors.push({ rowNumber, message: "Row has both debit and credit values", raw });
         if (!debit && !credit) return errors.push({ rowNumber, message: "Row has no amount", raw });
         signed = creditMinor - debitMinor;
