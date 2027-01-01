@@ -77,7 +77,7 @@ async function main(): Promise<void> {
     options: {
       format: { type: "string", default: "json" },
       mapping: { type: "string" },
-      "date-format": { type: "string" },
+      "date-format": { type: "string", multiple: true },
       "verify-balances": { type: "boolean" },
       "balance-order": { type: "string" },
       "no-header": { type: "boolean" },
@@ -106,7 +106,11 @@ async function main(): Promise<void> {
   if (values.format !== "json" && values.format !== "csv" && values.format !== "actual-csv") {
     throw new Error("--format must be json, csv, or actual-csv.");
   }
-  const dateFormat = readDateFormat(values["date-format"]);
+  const dateFormats = values["date-format"] ?? [];
+  if (dateFormats.some(format => format !== dateFormats[0])) {
+    throw new Error("Conflicting --date-format options. Specify a single date format.");
+  }
+  const dateFormat = readDateFormat(dateFormats[0]);
   const verifyBalances = values["verify-balances"] ?? false;
   const order = readBalanceOrder(values["balance-order"], verifyBalances);
 

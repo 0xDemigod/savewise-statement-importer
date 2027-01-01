@@ -148,6 +148,46 @@ test("CLI accepts an explicit month-first date format", () => {
   assert.equal(JSON.parse(result.stdout).transactions[0].localDate, "2026-02-01");
 });
 
+for (const [first, second] of [["DD/MM/YYYY", "MM/DD/YYYY"], ["MM/DD/YYYY", "DD/MM/YYYY"]]) {
+  test(`CLI rejects conflicting date formats in order ${first}, ${second}`, () => {
+    const result = cli("./fixtures/slash-dates.csv", "--date-format", first, `--date-format=${second}`);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "statement-importer: Conflicting --date-format options. Specify a single date format.\n");
+  });
+}
+
+test("CLI rejects conflicting date formats before reading the statement or mapping", () => {
+  const directory = mkdtempSync(join(tmpdir(), "savewise-date-format-"));
+  try {
+    const result = spawnSync(process.execPath, [
+      fileURLToPath(new URL("../dist/cli.js", import.meta.url)), join(directory, "missing.csv"),
+      "--mapping", join(directory, "missing.json"),
+      "--date-format", "DD/MM/YYYY", "--date-format", "MM/DD/YYYY",
+    ], { encoding: "utf8" });
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "statement-importer: Conflicting --date-format options. Specify a single date format.\n");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("CLI accepts repeated identical valid date formats and keeps single-option behavior", () => {
+  for (const [format, expected] of [["DD/MM/YYYY", "2026-01-02"], ["MM/DD/YYYY", "2026-02-01"]]) {
+    const single = cli("./fixtures/slash-dates.csv", "--date-format", format);
+    const repeated = cli("./fixtures/slash-dates.csv", `--date-format=${format}`, "--date-format", format);
+    assert.equal(single.status, 0, single.stderr);
+    assert.equal(repeated.status, 0, repeated.stderr);
+    assert.equal(repeated.stdout, single.stdout);
+    assert.equal(JSON.parse(repeated.stdout).transactions[0].localDate, expected);
+  }
+  const invalid = cli("./fixtures/slash-dates.csv", "--date-format", "invalid", "--date-format", "invalid");
+  assert.equal(invalid.status, 1);
+  assert.equal(invalid.stdout, "");
+  assert.match(invalid.stderr, /--date-format must be YYYY-MM-DD/);
+});
+
 test("CLI keeps both payments in the headerless quickstart", () => {
   const mapping = fileURLToPath(new URL("../examples/mapping.json", import.meta.url));
   const result = cli("../examples/headerless.csv", "--no-header", "--mapping", mapping);
