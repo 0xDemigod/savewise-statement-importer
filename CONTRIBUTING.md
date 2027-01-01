@@ -72,3 +72,10 @@ Each PR also receives GitHub dependency review. CI rechecks main after merges an
 ## Maintenance and security
 
 [Report a vulnerability privately](SECURITY.md) · [Maintenance and release checklist](MAINTENANCE.md)
+
+## Security checks on pull requests
+
+CodeQL scans JavaScript/TypeScript and GitHub Actions on pull requests to main,
+including those from forks. First-time contributors may need a maintainer to
+approve the workflow run. No secrets or local CodeQL installation are needed.
+If checks are missing, please leave the branch available for review.
