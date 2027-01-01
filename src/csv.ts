@@ -173,8 +173,8 @@ export type ParsedRow = {
 export type RowError = { rowNumber: number; message: string; raw: string[] };
 
 function balanceColumns(header: string[]) {
-  const before = header.findIndex((h) => /bal(ance)?\.?\s*before|opening\s*bal/i.test(h));
-  const after = header.findIndex((h) => /bal(ance)?\.?\s*after|closing\s*bal/i.test(h));
+  const before = header.findIndex((h) => /\bbal(ance)?\.?\s*before\b|\bopening\s*bal(ance)?\b/i.test(h));
+  const after = header.findIndex((h) => /\bbal(ance)?\.?\s*after\b|\bclosing\s*bal(ance)?\b/i.test(h));
   return { before, after };
 }
 
@@ -388,7 +388,7 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
   const reference = findIn(headingWords, /\b(?:ref|reference|(?:transaction|txn)\s+id|receipt)\b|^f\s*id$/i);
   const balance = hasDuplicateHeader(header, "balance")
     ? undefined
-    : find(/^(running |closing |book )?balance$/i, /bal(ance)?\.?\s*after/i, /balance/i);
+    : findIn(headingWords, /^(running |closing |book )?balance$/i, /\bbal(ance)?\.?\s*after\b/i, /\bbalance\b/i);
   let dateFormat: DateFormat | undefined;
   if (date !== undefined) {
     const values = sample.map((r) => r[date] ?? "").filter(Boolean);
