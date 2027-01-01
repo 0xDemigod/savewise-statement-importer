@@ -68,3 +68,7 @@ npm pack --dry-run
 The scanner sends only locked npm package names and versions to [OSV](https://osv.dev/). It rejects known MAL reports, missing SHA-512 integrity, unexpected tarball sources and new install hooks. The existing esbuild hook is recognized but install scripts stay disabled in CI. Review changes to that exception. A missing response must be retried before merging. Registry signatures establish provenance and do not guarantee safe behavior.
 
 Each PR also receives GitHub dependency review. CI rechecks main after merges and runs a weekly scan. For a financial change, calculate expected values separately from the parser, then run `npm run build` and `node --test test/financial-accuracy.test.mjs`. Keep all examples fictional.
+
+## Maintenance and security
+
+[Report a vulnerability privately](SECURITY.md) · [Maintenance and release checklist](MAINTENANCE.md)
