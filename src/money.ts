@@ -5,7 +5,7 @@ export class MoneyParseError extends Error {
   }
 }
 
-const MAX_MINOR = 10n ** 15n; // GH₵ 10 trillion: far above any personal balance, well inside BIGINT.
+export const MAX_MINOR = 10n ** 15n; // GH₵ 10 trillion: far above any personal balance, well inside BIGINT.
 
 // Digits with optional thousands commas, optional 1–2 fraction digits. No exponent, no sign.
 const AMOUNT_PATTERN = /^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/;
