@@ -398,7 +398,7 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
   });
   const signedAmount = findIn(amountHeaders, SIGNED_AMOUNT_PATTERN);
   const debit = signedAmount === undefined ? findIn(amountHeaders, /^debit|withdraw|money out|\bpaid out\b/i) : undefined;
-  const credit = signedAmount === undefined ? findIn(amountHeaders, /^credit|deposit|lodg|money in|\bpaid in\b/i) : undefined;
+  const credit = signedAmount === undefined ? findIn(amountHeaders, /^credit|\bdeposits?\b|lodg|money in|\bpaid in\b/i) : undefined;
   const amount = signedAmount ?? (debit === undefined && credit === undefined && !hasDuplicateHeader(header, "amount")
     ? findIn(amountHeaders, /^amount$/i, /amount/i, /^value$/i, /value/i)
     : undefined);

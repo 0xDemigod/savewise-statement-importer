@@ -1179,3 +1179,27 @@ test("prefers ledger balance over blocked balance in both orders and ignores blo
   const explicit = { date: 0, description: 1, amount: 2, balance: 3, dateFormat: "YYYY-MM-DD" };
   assert.equal(importCsv(blockedFirst, { mapping: explicit }).parsed[0].balanceMinor, 200n);
 });
+
+for (const csv of [
+  "Date,Description,Amount,Undeposited Funds\n2027-01-01,Demo,-10,12",
+  "Date,Description,Undeposited Funds,Amount\n2027-01-01,Demo,12,-10"
+]) {
+  test(`Undeposited Funds is not treated as a credit column: ${csv.split("\n")[0]}`, () => {
+    const result = importCsv(csv);
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed.length, 1);
+    assert.equal(result.parsed[0].signedAmountMinor, -1000n);
+  });
+}
+
+test("genuine Deposit and Withdrawal columns preserve transaction direction", () => {
+  const csv = "Date,Description,Deposit,Withdrawal\n2027-01-01,Salary,100,\n2027-01-02,Shopping,,25";
+
+  const result = importCsv(csv);
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.parsed.length, 2);
+  assert.equal(result.parsed[0].signedAmountMinor, 10000n);
+  assert.equal(result.parsed[1].signedAmountMinor, -2500n);
+});
