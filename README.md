@@ -6,7 +6,7 @@ A TypeScript library and CLI that normalize bank and mobile-money statements fro
 
 ## Install and try it
 
-[SaveWise 0.3.5](https://github.com/EricJunior1/savewise-statement-importer/releases/tag/v0.3.5) omits invalid date cell contents from error messages. The library still provides the original row separately in `raw`. Install the [npm package](https://www.npmjs.com/package/@ericjunior1/statement-importer) in a Node.js 22 or newer project.
+[SaveWise 0.3.6](https://github.com/EricJunior1/savewise-statement-importer/releases/tag/v0.3.6) skips fee headings when detecting transaction amounts, prefers exact Description headings and requires an explicit choice for duplicate Date columns. Invalid date messages omit the cell contents. The library still provides the original row separately in `raw`. Install the [npm package](https://www.npmjs.com/package/@ericjunior1/statement-importer) in a Node.js 22 or newer project.
 
 ```sh
 npm install @ericjunior1/statement-importer
@@ -27,7 +27,7 @@ npx statement-importer wallet.csv --verify-balances --format actual-csv
 
 The two signed amounts are `100.00` and `-10.50`. The second row shows a transfer of 10.00, but the wallet balance fell by 10.50. SaveWise includes the extra 0.50 in the movement. Check the opening amount separately.
 
-**Check the mapping before importing.** In 0.3.5, headings such as [Credit Score or Debit Limit](https://github.com/EricJunior1/savewise-statement-importer/issues/30) can override Amount. [Repeated before or after balances](https://github.com/EricJunior1/savewise-statement-importer/issues/31) can also change the sign of a transaction. Use an [explicit mapping](#column-mapping) for a trusted signed amount or clean up ambiguous headings first.
+**Check the mapping before importing.** In 0.3.6, headings such as [Credit Score or Debit Limit](https://github.com/EricJunior1/savewise-statement-importer/issues/30) can override Amount. [Repeated before or after balances](https://github.com/EricJunior1/savewise-statement-importer/issues/31) can also change the sign of a transaction. Use an [explicit mapping](#column-mapping) for a trusted signed amount or clean up ambiguous headings first.
 
 ## Ghana wallet CSV examples
 
@@ -152,6 +152,10 @@ To see how a strict export handles the same rejected row, run `node dist/cli.js 
 
 [Run a two-row example and find a first issue](CONTRIBUTING.md). Please use fictional financial records in all reports and tests.
 
+Browse [unassigned starter issues](https://github.com/EricJunior1/savewise-statement-importer/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22). Check for an existing claim or pull request and leave a short comment with your approach. Include a regression test with your fix.
+
 ## Contributors
+
+Thanks to [@ds0008](https://github.com/ds0008), [@rajumuke-dev](https://github.com/rajumuke-dev), [@0xDemigod](https://github.com/0xDemigod), [@Murtuza-Chawala](https://github.com/Murtuza-Chawala), [@Imraanabdalla](https://github.com/Imraanabdalla) and [@adamarfaoui](https://github.com/adamarfaoui) for the six CSV fixes in v0.3.6.
 
 Thanks to [@0xDemigod](https://github.com/0xDemigod), [@4onv](https://github.com/4onv), [@Ermegi](https://github.com/Ermegi), [@Imraanabdalla](https://github.com/Imraanabdalla), [@alessiocapelli9-max](https://github.com/alessiocapelli9-max), [@arry043](https://github.com/arry043), [@guantalin50-svg](https://github.com/guantalin50-svg), [@mingqian-lab](https://github.com/mingqian-lab) and [@Murtuza-Chawala](https://github.com/Murtuza-Chawala) for the 15 pull requests merged through v0.3.5. Thanks also to [@cschanhniem](https://github.com/cschanhniem) for reviewing [how balance cells are handled](https://github.com/EricJunior1/savewise-statement-importer/pull/29).
