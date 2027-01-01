@@ -33,7 +33,7 @@ export function walletCsv(rows: string[][], dateFormat?: DateFormat): ImportResu
       if (!isMtn) {
         if (cells[4].trim().toLowerCase() !== "completed") throw new Error("Transfer is not completed");
         checkAmountLine(cells[6]);
-        cells[6] = cells[6].trim().replace(/^[-\u2212]/, "");
+        cells[6] = cells[6].trim().replace(/^(?:-|\u2212(?=\S))/, "");
       }
       const { parsed, errors } = mapRows([header, cells], mapping);
       if (errors.length) throw new Error(errors[0].message);
