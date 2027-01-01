@@ -390,10 +390,12 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
   const headingWords = header.map((h) => h.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " "));
   const amountHeaders = header.map((h, i) => {
     const words = headingWords[i];
-    const identifier = /\b(?:id|number|no|ref|reference)\b/i.test(words)
-      || /^(?:credit|debit)\s+card$/i.test(words.trim());
     const label = words.trim().replace(/\s*\((?:[a-z]{3}|GH₵|[%$€£₵])\)$/i, "");
-    const adjustment = /^(?:tax|discount)(?:[\s-]+(?:amount|value))?$/i.test(label);
+    const identifier = /\b(?:id|number|no|ref|reference)\b/i.test(words)
+      || /^(?:credit|debit)\s+card$/i.test(words.trim())
+      || /^transaction[\s-]+amount[\s-]+code$/i.test(label);
+    const adjustment = /^(?:tax|discount)(?:[\s-]+(?:amount|value))?$/i.test(label)
+      || /^(?:service[\s-]+charge|commission|withholding[\s-]+tax)[\s-]+amount$/i.test(label);
     return dateColumns[i] || identifier || adjustment || /\bfees?\b/i.test(words) ? "" : normalizeAmountHeader(h);
   });
   const signedAmount = findIn(amountHeaders, SIGNED_AMOUNT_PATTERN);
