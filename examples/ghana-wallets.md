@@ -2,6 +2,8 @@
 
 Use these [fictional MTN-style and Telecel-style statements](momo-lens/) to check how your finance app handles fees, signs and references. Both layouts are provisional. A successful trial says nothing about other exports from the same provider. Keep customer statements, phone numbers and transaction IDs out of public issues.
 
+[Check the same wallet samples in GnuCash, hledger and Money Manager Ex](accounting/).
+
 ## Make the CSV files
 
 Start in a fresh checkout with Node.js 22 or newer. Use a different output path if either CSV already exists. Shell redirection overwrites files.

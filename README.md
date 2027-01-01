@@ -33,6 +33,8 @@ The two signed amounts are `100.00` and `-10.50`. The second row shows a transfe
 
 [Compare Ghana wallet imports across Actual Budget, Aurum, MoneyMatter and Beancount](https://github.com/EricJunior1/savewise-statement-importer/blob/main/examples/ghana-wallets.md).
 
+[Verify the samples in GnuCash, hledger and Money Manager Ex](https://github.com/EricJunior1/savewise-statement-importer/blob/main/examples/accounting/README.md).
+
 
 [Try two synthetic imports in Actual Budget and Actual Bench](examples/momo-lens/README.md). Version 0.3.0 recognizes the complete example headers, optionally after one matching wallet title. MTN-style Amount is signed and excludes separate Fees and Tax. Telecel-style Withdrawn is a debit of either sign and only completed transactions are accepted. Inspect the source before relying on these assumptions. An explicit mapping bypasses these presets. Other layouts still use the generic importer.
 
