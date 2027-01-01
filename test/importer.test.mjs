@@ -50,6 +50,49 @@ test("data row numbers skip blank records and count multiline fields once", asyn
   assert.equal(strict.stdout, "");
 });
 
+test("unrelated balance substrings cannot become automatic balance columns", async () => {
+  const text = await readFile(fixture("unbalanced-flag.csv"), "utf8");
+  const result = importCsv(text);
+  assert.equal(result.mapping.balance, undefined);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.parsed.map(row => [row.localDate, row.signedAmountMinor, row.balanceMinor]), [
+    ["2026-04-02", 1000n, null], ["2026-04-03", -500n, null],
+  ]);
+  for (const heading of ["Unbalance After", "UnbalanceBefore", "Rebalanced", "Unbalanced"]) {
+    assert.equal(importCsv(`Date,Description,Amount,${heading}\n2026-04-02,Demo,10,9`).mapping.balance, undefined);
+  }
+  const falsePair = importCsv("Date,Description,Amount,Unbalance Before,Unbalance After\n2026-04-02,Demo,10,100,20");
+  assert.equal(falsePair.derivedAmounts, false);
+  assert.equal(falsePair.mapping.balance, undefined);
+  assert.equal(falsePair.parsed[0].signedAmountMinor, 1000n);
+});
+
+test("whole balance labels and explicit mappings still work", async () => {
+  for (const heading of ["Balance", "Running Balance", "RunningBalance", "Book_Balance", "Balance After", "Bal. After"]) {
+    const result = importCsv(`Date,Description,Amount,Unbalanced,${heading}\n2026-04-02,Demo,10,9,42`);
+    assert.equal(result.mapping.balance, 4);
+    assert.equal(result.parsed[0].balanceMinor, 4200n);
+    assert.deepEqual(result.errors, []);
+  }
+  const derived = importCsv("Date,Description,Amount,Balance Before,Balance After\n2026-04-02,Demo,10,100,75");
+  assert.equal(derived.derivedAmounts, true);
+  assert.equal(derived.parsed[0].signedAmountMinor, -2500n);
+  assert.equal(derived.parsed[0].balanceMinor, 7500n);
+  const explicit = importCsv(await readFile(fixture("unbalanced-flag.csv"), "utf8"), {
+    mapping: { date: 0, description: 1, amount: 2, balance: 3, dateFormat: "YYYY-MM-DD" },
+  });
+  assert.deepEqual(explicit.parsed.map(row => row.balanceMinor), [900n, 400n]);
+});
+
+test("CLI cannot verify a numeric flag as a running balance", () => {
+  const json = cli(fixture("unbalanced-flag.csv"));
+  assert.equal(json.status, 0, json.stderr);
+  assert.deepEqual(JSON.parse(json.stdout).transactions.map(row => row.balanceMinor), [null, null]);
+  const strict = cli(fixture("unbalanced-flag.csv"), "--format", "actual-csv", "--verify-balances");
+  assert.equal(strict.status, 3, strict.stderr);
+  assert.equal(strict.stdout, "");
+});
+
 test("signed Ghanaian money, exact minor units and bad dates", () => {
   const result = importCsv('Date,Description,Amount,Balance\n2026-01-02,Deposit,"GHS 1,234.56",1500\n2026-01-03,Purchase,10.01DR,1489.99\n2026-02-30,Invalid,50,1');
   assert.deepEqual(result.parsed.map((row) => row.signedAmountMinor), [123456n, -1001n]);
