@@ -76,9 +76,9 @@ async function main(): Promise<void> {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
-      format: { type: "string", default: "json" },
+      format: { type: "string", multiple: true },
       delimiter: { type: "string", multiple: true },
-      mapping: { type: "string" },
+      mapping: { type: "string", multiple: true },
       "date-format": { type: "string", multiple: true },
       "verify-balances": { type: "boolean" },
       "balance-order": { type: "string" },
@@ -105,7 +105,18 @@ async function main(): Promise<void> {
     return;
   }
   if (positionals.length !== 1) throw new Error("Provide one statement file. Use --help for options.");
-  if (values.format !== "json" && values.format !== "csv" && values.format !== "actual-csv") {
+  const formats = values.format ?? [];
+  const format = formats[0] ?? "json";
+  if (formats.some(value => value !== format)) {
+    throw new Error("Conflicting --format options. Specify a single output format.");
+  }
+  // The error leaves the values out: they can be private paths.
+  const mappingPaths = values.mapping ?? [];
+  const mappingPath = mappingPaths[0];
+  if (mappingPaths.some(value => value !== mappingPath)) {
+    throw new Error("Conflicting --mapping options. Specify a single mapping file.");
+  }
+  if (format !== "json" && format !== "csv" && format !== "actual-csv") {
     throw new Error("--format must be json, csv, or actual-csv.");
   }
   const dateFormats = values["date-format"] ?? [];
@@ -130,12 +141,12 @@ async function main(): Promise<void> {
     throw new Error("--delimiter must be ',' or ';'.");
   }
   let mapping: ColumnMapping | undefined;
-  if (values.mapping !== undefined) {
-    if (values.mapping === "") {
+  if (mappingPath !== undefined) {
+    if (mappingPath === "") {
       throw new Error("--mapping requires a non-empty file path.");
     }
     // Some editors save UTF-8 with a leading BOM, which JSON.parse rejects.
-    const rawMapping = (await readFile(values.mapping, "utf8")).replace(/^\uFEFF/, "");
+    const rawMapping = (await readFile(mappingPath, "utf8")).replace(/^\uFEFF/, "");
     let configuration: unknown;
     try {
       configuration = JSON.parse(rawMapping);
@@ -162,7 +173,7 @@ async function main(): Promise<void> {
   const result = extension === ".pdf"
     ? await importPdf(bytes, { mapping, dateFormat, password: process.env.STATEMENT_PDF_PASSWORD })
     : importCsv(new TextDecoder("utf-8", { fatal: true }).decode(bytes), { mapping, dateFormat, delimiter, hasHeader: !values["no-header"] });
-  if (result.errors.length > 0 && (verifyBalances || values.format === "actual-csv")) {
+  if (result.errors.length > 0 && (verifyBalances || format === "actual-csv")) {
     reportRejectedRows(result.errors);
     return;
   }
@@ -180,7 +191,7 @@ async function main(): Promise<void> {
     process.stderr.write(`Verified ${audit.checkedTransitions} running balance transition(s).\n`);
   }
 
-  if (values.format === "actual-csv") {
+  if (format === "actual-csv") {
     process.stdout.write(toActualCsv(result));
     return;
   }
@@ -191,7 +202,7 @@ async function main(): Promise<void> {
     balanceMinor: row.balanceMinor?.toString() ?? null,
   }));
   const errors = result.errors.map(({ raw: _raw, ...error }) => error);
-  if (values.format === "json") {
+  if (format === "json") {
     process.stdout.write(JSON.stringify({ derivedAmounts: result.derivedAmounts, transactions, errors }, null, 2) + "\n");
   } else {
     const header = ["rowNumber", "localDate", "description", "signedAmountMinor", "reference", "balanceMinor"];
