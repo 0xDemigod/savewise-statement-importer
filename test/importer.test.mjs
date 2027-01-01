@@ -305,6 +305,43 @@ test("distinct Date and Value Date headers keep their existing automatic mapping
   }
 });
 
+test("automatic mapping skips a birth date before the settlement date", () => {
+  for (const birth of ["Date of Birth", " date OF birth ", "DateOfBirth", "date_of_birth"]) {
+    const csv = `${birth},Description,Settlement Date,Amount\n2000-01-01,Demo,2026-01-01,5`;
+    const [header, ...rows] = parseCsv(csv);
+    assert.equal(guessMapping(header, rows).date, 2);
+    const result = importCsv(csv);
+    assert.equal(result.mapping.date, 2);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed[0].localDate, "2026-01-01");
+    assert.equal(result.parsed[0].signedAmountMinor, 500n);
+  }
+});
+
+test("real transaction dates remain usable before or alongside a birth date", () => {
+  for (const heading of ["Settlement Date", "Posting Date", "Transaction Date", "Date"]) {
+    const csv = `${heading},Description,Date of Birth,Amount\n2026-01-01,Demo,2000-01-01,5`;
+    const result = importCsv(csv);
+    assert.equal(result.mapping.date, 0);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed[0].localDate, "2026-01-01");
+    assert.equal(result.parsed[0].signedAmountMinor, 500n);
+  }
+});
+
+test("a birth date alone requires an explicit mapping", () => {
+  const csv = "Date of Birth,Description,Amount\n2000-01-01,Demo,5";
+  const [header, ...rows] = parseCsv(csv);
+  assert.equal(guessMapping(header, rows).date, undefined);
+  assert.throws(() => importCsv(csv), /Provide a mapping/);
+  assert.throws(() => importCsv(csv, { dateFormat: "YYYY-MM-DD" }), /Provide a mapping/);
+  const mapping = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
+  const result = importCsv(csv, { mapping });
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.parsed[0].localDate, "2000-01-01");
+  assert.equal(result.parsed[0].signedAmountMinor, 500n);
+});
+
 test("duplicate Amount headers require an explicit column", () => {
   for (const columns of ["Amount,Amount", " amount ,AMOUNT"]) {
     const csv = `Date,Description,${columns}\n2026-04-02,Demo,10,90`;

@@ -102,7 +102,7 @@ CLI mapping files accept only `date`, `description`, `amount`, `debit`, `credit`
 
 If two columns are named `Amount` (ignoring case and surrounding spaces), the importer won't guess between them. For `Date,Description,Amount,Amount`, use `--mapping` with `{"date":0,"description":1,"amount":3,"dateFormat":"YYYY-MM-DD"}` to take the second amount.
 
-For two columns named `Date` (ignoring case and surrounding spaces), use an explicit mapping. For `Date,Date,Description,Amount`, use `--mapping` with `{"date":1,"description":2,"amount":3,"dateFormat":"YYYY-MM-DD"}` to take the second date. Set `date` to `0` for the first. Distinct headers such as `Date` and `Value Date` are unchanged.
+For two columns named `Date` (ignoring case and surrounding spaces), use an explicit mapping. For `Date,Date,Description,Amount`, use `--mapping` with `{"date":1,"description":2,"amount":3,"dateFormat":"YYYY-MM-DD"}` to take the second date. Set `date` to `0` for the first. Distinct headers such as `Date` and `Value Date` are unchanged. Automatic mapping ignores `Date of Birth` headings. If no transaction date is present, provide an explicit mapping.
 
 For split amounts, duplicate `Debit` or `Credit` headers also require a choice. For `Date,Description,Debit,Credit,Credit`, use `--mapping` with `{"date":0,"description":1,"debit":2,"credit":4,"dateFormat":"YYYY-MM-DD"}` to select the second credit. A signed amount derived from before and after balances still takes priority during automatic detection.
 
