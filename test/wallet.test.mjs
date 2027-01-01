@@ -125,3 +125,31 @@ test("bad rows stop Actual exports", () => {
   }
   assert.throws(()=>importCsv(mtn.replace("MTN MoMo Ghana","Telecel Cash")),/disagree/);
 });
+test("accepts one leading ASCII or Unicode minus in Telecel Withdrawn cells", () => {
+  const header = "Receipt NO,Completion time,Initiation Time,Details,Transaction Status,Paid In,Withdrawn,Balance,Opposite Party";
+  const row = (paidIn, withdrawn) => `${header}\nSYN1,2026-09-02 10:30:00,2026-09-02 10:29:55,Demo,Completed,${paidIn},${withdrawn},1300,Example`;
+  for (const withdrawn of ["-200", "\u2212200", " \u2212200 "]) {
+    const result = importCsv(row("0", withdrawn));
+    assert.deepEqual(result.errors, [], withdrawn);
+    assert.equal(result.parsed[0].signedAmountMinor, -20000n, withdrawn);
+    assert.equal(result.parsed[0].raw[6], withdrawn, withdrawn);
+  }
+  for (const withdrawn of ["--200", "\u2212\u2212200", "-\u2212200", "\u2212-200", "+-200", "\u2212+200", "\u2212 200"]) {
+    const result = importCsv(row("0", withdrawn));
+    assert.equal(result.parsed.length, 0, withdrawn);
+    assert.equal(result.errors.length, 1, withdrawn);
+  }
+  for (const withdrawn of ["\u2212", " \u2212 ", "\u2212 ", " \u2212"]) {
+    const result = importCsv(`${header}\nRX1,2027-01-01,,Demo,Completed,10,${withdrawn},100,Joe`);
+    assert.equal(result.parsed.length, 0, JSON.stringify(withdrawn));
+    assert.equal(result.errors.length, 1, JSON.stringify(withdrawn));
+    assert.throws(() => toActualCsv(result), /every source row/);
+  }
+  for (const withdrawn of ["", "   "]) {
+    const result = importCsv(`${header}\nRX1,2027-01-01,,Demo,Completed,10,${withdrawn},100,Joe`);
+    assert.deepEqual(result.errors, [], JSON.stringify(withdrawn));
+    assert.equal(result.parsed[0].signedAmountMinor, 1000n, JSON.stringify(withdrawn));
+  }
+  assert.equal(importCsv(row("\u2212200", "0")).errors.length, 1);
+  assert.equal(importCsv("Date,Description,Debit,Credit\n2026-09-02,Demo,\u2212200,").errors.length, 1);
+});
