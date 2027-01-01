@@ -111,7 +111,7 @@ The same rule applies to duplicate `Balance` headers. For `Date,Description,Amou
 
 The included mapping is for date, description, signed amount, and reference in the first four columns with day-first slash dates. You can map a signed amount column or separate debit and credit columns. Optional balance and reference fields may be omitted. To override the date format without supplying a full mapping, use `--date-format MM/DD/YYYY` or pass `dateFormat` to the TypeScript API. Repeating the same valid CLI date format is allowed, but conflicting `--date-format` options exit with 1 before reading the statement and write no transactions.
 
-When inferring mappings for wallet statements, the importer uses the difference between before and after balances as the signed amount. This includes fees already reflected in the balances. Rows with no stated balance movement are sent to the rejected-row list. Existing SaveWise gap inference is available explicitly via `withSignedAmount(rows, { inferBalanceGaps: true })`. Its synthetic adjustment rows need review before posting to a ledger.
+When inferring mappings for wallet statements, the importer uses the difference between before and after balances as the signed amount. This includes fees already reflected in the balances. Rows with no stated balance movement are sent to the rejected-row list. If a column is already named `Signed amount` (ignoring case and surrounding spaces), its supplied amounts are used and `derivedAmounts` is false. Existing SaveWise gap inference is available explicitly via `withSignedAmount(rows, { inferBalanceGaps: true })`. Its synthetic adjustment rows need review before posting to a ledger.
 
 ### Compare reported amounts with balance movements
 
