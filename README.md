@@ -100,6 +100,8 @@ statement-importer headerless.csv --no-header --mapping examples/mapping.json
 
 If two columns are named `Amount` (ignoring case and surrounding spaces), the importer won't guess between them. For `Date,Description,Amount,Amount`, use `--mapping` with `{"date":0,"description":1,"amount":3,"dateFormat":"YYYY-MM-DD"}` to take the second amount.
 
+For two columns named `Date` (ignoring case and surrounding spaces), use an explicit mapping. For `Date,Date,Description,Amount`, use `--mapping` with `{"date":1,"description":2,"amount":3,"dateFormat":"YYYY-MM-DD"}` to take the second date. Set `date` to `0` for the first. Distinct headers such as `Date` and `Value Date` are unchanged.
+
 For split amounts, duplicate `Debit` or `Credit` headers also require a choice. For `Date,Description,Debit,Credit,Credit`, use `--mapping` with `{"date":0,"description":1,"debit":2,"credit":4,"dateFormat":"YYYY-MM-DD"}` to select the second credit. A signed amount derived from before and after balances still takes priority during automatic detection.
 
 The same rule applies to duplicate `Balance` headers. For `Date,Description,Amount,Balance,Balance`, use `--mapping` with `{"date":0,"description":1,"amount":2,"balance":4,"dateFormat":"YYYY-MM-DD"}` to verify the second balance with `--verify-balances`. Set `balance` to `3` for the first. `Balance Before` and `Balance After` are distinct headers.
