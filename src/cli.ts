@@ -15,6 +15,7 @@ const usage = `Usage: statement-importer <file.csv|file.pdf> [options]
   --no-header                    CSV input has no header (requires --mapping)
   --verify-balances              Export only if consecutive balances reconcile
   --balance-order ORDER          oldest-first or newest-first (with --verify-balances)
+  --version                      Show the installed version
   --help                         Show this help
 
 For password-protected PDFs, set STATEMENT_PDF_PASSWORD.
@@ -80,11 +81,25 @@ async function main(): Promise<void> {
       "verify-balances": { type: "boolean" },
       "balance-order": { type: "string" },
       "no-header": { type: "boolean" },
+      version: { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
   if (values.help) {
     process.stdout.write(usage);
+    return;
+  }
+  if (values.version) {
+    // package.json sits one level above dist/cli.js, in the repo and in
+    // the packed tarball alike, so resolve it from this file, not the cwd.
+    const metadata: unknown = JSON.parse(
+      await readFile(new URL("../package.json", import.meta.url), "utf8"),
+    );
+    const version = (metadata as { version?: unknown }).version;
+    if (typeof version !== "string" || version === "") {
+      throw new Error("Package version is missing from package.json.");
+    }
+    process.stdout.write(`${version}\n`);
     return;
   }
   if (positionals.length !== 1) throw new Error("Provide one statement file. Use --help for options.");
