@@ -293,19 +293,30 @@ export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } 
 /** Guess a column mapping from header names and the first data rows. */
 export function guessMapping(header: string[], sample: string[][]): Partial<ColumnMapping> {
   // Patterns are tried in order: an earlier pattern wins over a column further left.
-  const find = (...patterns: RegExp[]) => {
+  const findIn = (headers: string[], ...patterns: RegExp[]) => {
     for (const p of patterns) {
-      const i = header.findIndex((h) => p.test(h.trim()));
+      const i = headers.findIndex((h) => p.test(h.trim()));
       if (i >= 0) return i;
     }
     return undefined;
   };
-  const date = find(/^(transaction |txn |trans\.? |value |posting )?date$/i, /date/i);
+  const find = (...patterns: RegExp[]) => findIn(header, ...patterns);
+  const dateColumns = header.map((h) => {
+    const name = h.trim().replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+    return /(^|[^a-z0-9])date(?:time)?($|[^a-z0-9])/i.test(name)
+      || /^(transaction|txn|trans|value|posting|credit|debit|booking|book|effective|settlement|payment|due)date(?:time)?$/i.test(name);
+  });
+  const firstDate = dateColumns.indexOf(true);
+  const date = find(/^(transaction |txn |trans\.? |value |posting )?date$/i)
+    ?? (firstDate === -1 ? undefined : firstDate);
   const description = find(/descr|narrat|details|particular|memo|remark/i, /^trans(action|\.)?\s*type$/i);
-  const signedAmount = find(new RegExp(`^${SIGNED_AMOUNT_HEADER}$`, "i"));
-  const debit = signedAmount === undefined ? find(/^debit|withdraw|money out|paid out|^dr\.?$/i) : undefined;
-  const credit = signedAmount === undefined ? find(/^credit|deposit|lodg|money in|paid in|^cr\.?$/i) : undefined;
-  const amount = signedAmount ?? (debit === undefined && credit === undefined ? find(/amount|value/i) : undefined);
+  const amountHeaders = header.map((h, i) => dateColumns[i] ? "" : h);
+  const signedAmount = findIn(amountHeaders, new RegExp(`^${SIGNED_AMOUNT_HEADER}$`, "i"));
+  const debit = signedAmount === undefined ? findIn(amountHeaders, /^debit|withdraw|money out|paid out|^dr\.?$/i) : undefined;
+  const credit = signedAmount === undefined ? findIn(amountHeaders, /^credit|deposit|lodg|money in|paid in|^cr\.?$/i) : undefined;
+  const amount = signedAmount ?? (debit === undefined && credit === undefined
+    ? findIn(amountHeaders, /^amount$/i, /amount/i, /^value$/i, /value/i)
+    : undefined);
   const reference = find(/ref|transaction id|txn id|receipt|^f_?id$/i);
   const balance = find(/^(running |closing |book )?balance$/i, /bal(ance)?\.?\s*after/i, /balance/i);
   let dateFormat: DateFormat | undefined;
