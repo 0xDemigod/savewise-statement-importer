@@ -545,6 +545,27 @@ test("maps separate debit and credit and reports invalid amounts", () => {
   assert.deepEqual(result.errors.map((row) => row.rowNumber), [3, 4]);
 });
 
+test("importCsv validates hasHeader before choosing which rows to import", async () => {
+  const rows = "2027-01-01,First,10\n2027-01-02,Second,20";
+  const mapping = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
+  const error = { name: "TypeError", message: "hasHeader must be a boolean." };
+  for (const hasHeader of ["false", "private-value", 0, 1, null, {}, []]) {
+    assert.throws(() => importCsv(rows, { mapping, hasHeader }), error);
+  }
+  const wallet = await readFile(new URL("../examples/momo-lens/mtn-synthetic.csv", import.meta.url), "utf8");
+  assert.throws(() => importCsv(wallet, { hasHeader: "false" }), error);
+
+  const headerless = importCsv(rows, { mapping, hasHeader: false });
+  assert.deepEqual(headerless.parsed.map(row => [row.description, row.signedAmountMinor]), [
+    ["First", 1000n], ["Second", 2000n],
+  ]);
+  for (const options of [{ hasHeader: true }, {}]) {
+    const result = importCsv("Date,Description,Amount\n" + rows, options);
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(result.parsed, headerless.parsed);
+  }
+});
+
 test("explicit mapping handles headerless CSV and rejects invalid columns", () => {
   const mapping = { date: 0, description: 1, amount: 2, dateFormat: "MM/DD/YYYY" };
   const result = importCsv('02/01/2026,Purchase,(9.20)', { hasHeader: false, mapping });

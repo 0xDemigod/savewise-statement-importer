@@ -85,6 +85,9 @@ export function normalize(rows: string[][], options: ImportOptions): ImportResul
 }
 
 export function importCsv(text: string, options: CsvImportOptions = {}): ImportResult {
+  if (options.hasHeader !== undefined && typeof options.hasHeader !== "boolean") {
+    throw new TypeError("hasHeader must be a boolean.");
+  }
   if (new TextEncoder().encode(text).length > MAX_STATEMENT_BYTES) throw new Error("CSV exceeds 20 MiB");
   const rows = parseCsv(text, options);
   if (!options.mapping && options.hasHeader !== false) {
