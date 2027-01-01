@@ -61,6 +61,8 @@ statement-importer statement.csv --mapping examples/mapping.json
 statement-importer headerless.csv --no-header --mapping examples/mapping.json
 ```
 
+If two columns are named `Amount` (ignoring case and surrounding spaces), the importer won't guess between them. For `Date,Description,Amount,Amount`, use `--mapping` with `{"date":0,"description":1,"amount":3,"dateFormat":"YYYY-MM-DD"}` to take the second amount.
+
 The included mapping is for date, description, signed amount, and reference in the first four columns with day-first slash dates. You can map a signed amount column or separate debit and credit columns. Optional balance and reference fields may be omitted. To override the date format without supplying a full mapping, use `--date-format MM/DD/YYYY` or pass `dateFormat` to the TypeScript API.
 
 When inferring mappings for wallet statements, the importer uses the difference between before and after balances as the signed amount. This includes fees already reflected in the balances. Rows with no stated balance movement are sent to the rejected-row list. Existing SaveWise gap inference is available explicitly via `withSignedAmount(rows, { inferBalanceGaps: true })`. Its synthetic adjustment rows need review before posting to a ledger.
