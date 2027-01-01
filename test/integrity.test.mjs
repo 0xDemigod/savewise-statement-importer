@@ -44,6 +44,33 @@ test("malformed --mapping JSON does not leak file contents to stderr", () => {
   }
 });
 
+test("--mapping JSON may start with one UTF-8 BOM", () => {
+  const dir = mkdtempSync(join(tmpdir(), "savewise-map-"));
+  try {
+    const mappingPath = join(dir, "map.json");
+    const run = (contents) => {
+      writeFileSync(mappingPath, contents, "utf8");
+      return cli("./fixtures/partial.csv", "--mapping", mappingPath);
+    };
+    const json = '{"date":0,"description":1,"amount":2,"dateFormat":"YYYY-MM-DD"}';
+    const plain = run(json);
+    const withBom = run(`\uFEFF${json}`);
+    assert.notEqual(plain.stdout, "");
+    assert.deepEqual(
+      [withBom.status, withBom.stdout, withBom.stderr],
+      [plain.status, plain.stdout, plain.stderr],
+    );
+    for (const invalid of ["\uFEFF", "\uFEFF{", `\uFEFF\uFEFF${json}`]) {
+      const result = run(invalid);
+      assert.equal(result.status, 1);
+      assert.equal(result.stdout, "");
+      assert.match(result.stderr, /--mapping file contains invalid JSON/);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("duplicate Balance headers require a choice before verifying transactions", () => {
   for (const headings of ["Balance,Balance", " balance ,BALANCE "]) {
     const csv = `Date,Description,Amount,${headings}\n2026-04-02,Demo,15,24,42\n2026-04-03,Transfer,-7,17,36`;
