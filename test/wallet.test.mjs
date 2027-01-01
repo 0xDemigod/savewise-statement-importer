@@ -153,3 +153,26 @@ test("accepts one leading ASCII or Unicode minus in Telecel Withdrawn cells", ()
   assert.equal(importCsv(row("\u2212200", "0")).errors.length, 1);
   assert.equal(importCsv("Date,Description,Debit,Credit\n2026-09-02,Demo,\u2212200,").errors.length, 1);
 });
+
+test("rejects a bare ASCII minus in Telecel Withdrawn cells while keeping empty, zero and valid withdrawals", () => {
+  const header = "Receipt NO,Completion time,Initiation Time,Details,Transaction Status,Paid In,Withdrawn,Balance,Opposite Party";
+  const row = (paidIn, withdrawn) => `${header}\nRX1,2027-01-01,,Demo,Completed,${paidIn},${withdrawn},100,Joe`;
+  for (const withdrawn of ["-", " - ", "- ", " -", "- 200"]) {
+    const result = importCsv(row("10", withdrawn));
+    assert.equal(result.parsed.length, 0, JSON.stringify(withdrawn));
+    assert.equal(result.errors.length, 1, JSON.stringify(withdrawn));
+    assert.throws(() => toActualCsv(result), /every source row/);
+  }
+  for (const [paidIn, withdrawn, expected] of [
+    ["10", "", 1000n],
+    ["10", "   ", 1000n],
+    ["10", "0", 1000n],
+    ["", "-25.50", -2550n],
+    ["0", "-25.50", -2550n],
+    ["", " -25.50 ", -2550n],
+  ]) {
+    const result = importCsv(row(paidIn, withdrawn));
+    assert.deepEqual(result.errors, [], JSON.stringify([paidIn, withdrawn]));
+    assert.equal(result.parsed[0].signedAmountMinor, expected, JSON.stringify([paidIn, withdrawn]));
+  }
+});
