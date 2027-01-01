@@ -29,6 +29,32 @@ test("signed Ghanaian money, exact minor units and bad dates", () => {
   assert.equal(unsafeDate.errors.length, 1);
 });
 
+test("Value Date does not displace Amount or a standalone Value column", () => {
+  for (const header of ["Value Date,Description,Amount", "Value Date,Description,Value"]) {
+    const result = importCsv(header + "\n2026-04-02,Demo,88");
+    assert.equal(result.mapping.amount, 2);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed[0].localDate, "2026-04-02");
+    assert.equal(result.parsed[0].signedAmountMinor, 8800n);
+  }
+  const both = "Value Date,Description,Value,Amount\n2026-04-02,Demo,90,88";
+  assert.equal(importCsv(both).parsed[0].signedAmountMinor, 8800n);
+  const mapped = importCsv(both, { mapping: { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" } });
+  assert.equal(mapped.parsed[0].signedAmountMinor, 9000n);
+});
+
+test("exact Amount takes priority over a Fee Amount column", () => {
+  const csv = "Value Date,Description,Fee Amount,Amount\n2026-04-02,Demo,2,88";
+  const result = importCsv(csv);
+  assert.equal(result.mapping.amount, 3);
+  assert.equal(result.parsed[0].signedAmountMinor, 8800n);
+});
+
+test("Value Date alone does not count as an amount", () => {
+  assert.throws(() => importCsv("Value Date,Description\n2026-04-02,Demo"), /amount or debit\/credit columns/);
+  assert.throws(() => importCsv("Date,Value Date,Description\n2026-04-02,2026-04-03,Demo"), /amount or debit\/credit columns/);
+});
+
 test("maps separate debit and credit and reports invalid amounts", () => {
   const result = importCsv('Date,Narration,Debit,Credit\n01/02/2026,In,,10\n02/02/2026,Out,2,\n03/02/2026,Both,2,1\n04/02/2026,Zero,,0');
   assert.deepEqual(result.parsed.map((row) => row.signedAmountMinor), [1000n, -200n]);
