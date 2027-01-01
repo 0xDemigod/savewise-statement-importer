@@ -113,7 +113,7 @@ export function parseStatementDate(value: string, format: DateFormat): { localDa
   if (!isValidClockTime(match[timeStart], match[timeStart + 1], match[timeStart + 2], match[timeStart + 3])) return null;
   const probe = new Date(Date.UTC(y, m - 1, d));
   if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== d) return null;
-  const localDate = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const localDate = `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   return { localDate, at: new Date(Date.UTC(y, m - 1, d, 12)) };
 }
 
