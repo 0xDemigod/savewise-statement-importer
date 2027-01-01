@@ -233,6 +233,51 @@ test("split amounts retain ordinary spaces, empty opposite fields and multiline 
   assert.equal(importCsv("Date,Description,Debit,Credit\n2027-01-01,Demo, , ").errors[0].message, "Row has no amount");
 });
 
+for (const [first, second, firstMinor, secondMinor] of [
+  ["Debit", "Credit", -1200n, 725n],
+  ["Credit", "Debit", 1200n, -725n],
+]) {
+  test(`split amounts distinguish a missing ${second.toLowerCase()} field from an empty field`, () => {
+    const result = importCsv([
+      `Date,Description,${first} Amount,${second} Amount,Reference,Balance`,
+      "2027-01-01,Demo truncated,12",
+      "2027-01-02,Demo empty,12,",
+      "2027-01-03,Demo opposite,,7.25",
+      '2027-01-04,Demo quoted,12,""',
+      "2027-01-05,Demo blank,,",
+      "2027-01-06,Demo absent",
+    ].join("\n"));
+    assert.deepEqual(result.errors.map(({ rowNumber, message }) => [rowNumber, message]), [
+      [1, `Missing mapped ${second.toLowerCase()} field`],
+      [5, "Row has no amount"],
+      [6, "Missing mapped debit field"],
+    ]);
+    assert.deepEqual(result.parsed.map(row => [row.rowNumber, row.localDate, row.signedAmountMinor, row.reference, row.balanceMinor]), [
+      [2, "2027-01-02", firstMinor, null, null],
+      [3, "2027-01-03", secondMinor, null, null],
+      [4, "2027-01-04", firstMinor, null, null],
+    ]);
+    assert.throws(() => toActualCsv(result), /every source row/);
+  });
+}
+
+test("explicit split mappings distinguish missing fields in headerless CSV", () => {
+  const result = importCsv("2027-01-01;Demo truncated;12\n2027-01-02;Demo complete;12;", {
+    delimiter: ";", hasHeader: false,
+    mapping: { date: 0, description: 1, debit: 2, credit: 3, dateFormat: "YYYY-MM-DD" },
+  });
+  assert.deepEqual(result.errors.map(({ rowNumber, message }) => [rowNumber, message]), [[1, "Missing mapped credit field"]]);
+  assert.deepEqual(result.parsed.map(row => [row.rowNumber, row.signedAmountMinor]), [[2, -1200n]]);
+});
+
+test("single-sided split mappings do not require an unmapped opposite field", () => {
+  for (const [heading, expected] of [["Debit", -1200n], ["Credit", 1200n]]) {
+    const result = importCsv(`Date,Description,${heading},Reference\n2027-01-01,Demo,12`);
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(result.parsed.map(row => [row.localDate, row.signedAmountMinor, row.reference]), [["2027-01-01", expected, null]]);
+  }
+});
+
 test("CLI rejects multiline split amount fields and refuses strict partial export", () => {
   const input = fixture("split-linebreak.csv");
   const result = cli(input);
