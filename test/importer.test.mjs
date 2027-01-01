@@ -608,3 +608,16 @@ test("rejects zero-width-space-only descriptions while preserving emoji joiners 
   assert.ok(exported.includes(`${family} Gift`));
   assert.ok(exported.includes("Café\u200bNotes"));
 });
+
+test("reference aliases match complete words, even after a misleading heading", () => {
+  for (const heading of ["Transaction ID", "transaction_id", "transactionId", "TxnID", "Txn ID", "Ref",
+    "PaymentReference", "payment_ref", "Receipt Number", "F_ID", "FID"]) {
+    const result = importCsv(`Date,Description,Amount,Preference,${heading}\n2026-04-02,Demo,10,Blue,TR01`);
+    assert.equal(result.parsed[0].reference, "TR01", heading);
+  }
+});
+
+test("unrelated headings do not supply references", () => {
+  const result = importCsv("Date,Description,Amount,Preference,Refund,Transaction Identity,Receipted\n2026-04-02,Demo,10,Blue,No,Demo,Yes");
+  assert.equal(result.parsed[0].reference, null);
+});
