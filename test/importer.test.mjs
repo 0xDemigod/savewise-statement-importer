@@ -197,6 +197,11 @@ test("wallet gap inference is off unless requested, and derived cells preserve t
   assert.equal(withGaps.length, rows.length + 1);
   assert.equal(withGaps[3][1], "Balance change not listed on the statement");
   assert.equal(withGaps[3][6], "-1.00");
+
+  const details = rows.map(([date, ...rest], i) => [date, i === 0 ? "Payment Details" : "META", ...rest]);
+  const gap = withSignedAmount(details, { inferBalanceGaps: true })[3];
+  assert.equal(gap[1], "");
+  assert.equal(gap[2], "Balance change not listed on the statement");
 });
 
 test("CSV output preserves numeric negatives and neutralizes formula-like text", () => {
@@ -459,4 +464,17 @@ test("rejects NUL-only descriptions while preserving Unicode and multiline text"
   const exported = toActualCsv(ok);
   assert.ok(exported.includes("Café 東京"));
   assert.ok(exported.includes('"Line 1\nLine 2"'));
+});
+
+test("an exact Description wins over Payment Details in either order", () => {
+  for (const [columns, values, index] of [
+    ["Payment Details,Description", "META,Actual", 2],
+    ["Description,Payment Details", "Actual,META", 1],
+    ["Payment Details, DESCRIPTION ", "META,Actual", 2],
+    ["Payment Details", "Actual", 1],
+  ]) {
+    const result = importCsv(`Date,${columns},Amount\n2026-04-02,${values},12`);
+    assert.equal(result.mapping.description, index);
+    assert.equal(result.parsed[0].description, "Actual");
+  }
 });
