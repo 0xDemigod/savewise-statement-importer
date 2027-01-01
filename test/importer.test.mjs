@@ -17,6 +17,39 @@ test("CSV handles BOM, escaped quotes, CRLF and quoted newlines", () => {
   assert.deepEqual(parseCsv('\uFEFFA,B\r\n"a""b","c\nd"\r\n'), [["A", "B"], ['a"b', "c\nd"]]);
 });
 
+test("semicolon imports keep quoted delimiters, commas and multiline descriptions", () => {
+  const text = '\uFEFFDate;Description;Amount\r\n2026-01-01;"Demo; ""A"",\r\nline two";-12.50\r\n2026-01-02;Demo, B;1,250.00';
+  const result = importCsv(text, { delimiter: ";" });
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.parsed.map(row => [row.localDate, row.description, row.signedAmountMinor]), [
+    ["2026-01-01", 'Demo; "A",\r\nline two', -1250n],
+    ["2026-01-02", "Demo, B", 125000n],
+  ]);
+});
+
+test("semicolon imports work with headerless mappings and preserve rejected row numbers", () => {
+  const result = importCsv("Demo;2026-01-01;25\nOther;2026-01-02;bad", {
+    delimiter: ";", hasHeader: false, mapping: { description: 0, date: 1, amount: 2, dateFormat: "YYYY-MM-DD" },
+  });
+  assert.deepEqual(result.parsed.map(row => [row.rowNumber, row.signedAmountMinor]), [[1, 2500n]]);
+  assert.deepEqual(result.errors.map(row => row.rowNumber), [2]);
+});
+
+test("CSV defaults to comma and only the selected delimiter can follow a closing quote", () => {
+  assert.deepEqual(parseCsv("a;b,c"), [["a;b", "c"]]);
+  assert.deepEqual(parseCsv("a;b,c", { delimiter: "," }), [["a;b", "c"]]);
+  assert.deepEqual(parseCsv('"a;b";c,', { delimiter: ";" }), [["a;b", "c,"]]);
+  assert.throws(() => parseCsv('"a",b', { delimiter: ";" }), /Unexpected character after a quoted CSV field/);
+});
+
+test("CSV rejects unsupported delimiters before parsing", () => {
+  for (const delimiter of ["", ";;", "\t", "|", null, 1]) {
+    for (const read of [parseCsv, importCsv]) {
+      assert.throws(() => read('"unfinished', { delimiter }), /CSV delimiter/);
+    }
+  }
+});
+
 test("CSV reports a stray quote in the first record without echoing the field", () => {
   assert.throws(() => parseCsv('sample,un"expected'),
     new SyntaxError("Unexpected quote in an unquoted CSV field (record 1)"));
