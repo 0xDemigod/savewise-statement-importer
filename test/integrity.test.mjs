@@ -29,6 +29,21 @@ test("audit verifies exact balances in ascending and descending file order", () 
   assert.equal(reverse.status, "balanced");
 });
 
+test("malformed --mapping JSON does not leak file contents to stderr", () => {
+  const dir = mkdtempSync(join(tmpdir(), "savewise-map-"));
+  try {
+    const mappingPath = join(dir, "broken.json");
+    writeFileSync(mappingPath, '{"date":0,"description":1,"amount":DEMO_PRIVATE_482}', "utf8");
+    const result = cli("./fixtures/partial.csv", "--mapping", mappingPath);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /--mapping file contains invalid JSON/i);
+    assert.doesNotMatch(result.stderr, /DEMO_PRIVATE_482/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("duplicate Balance headers require a choice before verifying transactions", () => {
   for (const headings of ["Balance,Balance", " balance ,BALANCE "]) {
     const csv = `Date,Description,Amount,${headings}\n2026-04-02,Demo,15,24,42\n2026-04-03,Transfer,-7,17,36`;

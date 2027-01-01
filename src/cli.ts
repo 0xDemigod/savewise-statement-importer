@@ -123,7 +123,16 @@ async function main(): Promise<void> {
     if (values.mapping === "") {
       throw new Error("--mapping requires a non-empty file path.");
     }
-    const configuration: unknown = JSON.parse(await readFile(values.mapping, "utf8"));
+    const rawMapping = await readFile(values.mapping, "utf8");
+    let configuration: unknown;
+    try {
+      configuration = JSON.parse(rawMapping);
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        throw new Error("--mapping file contains invalid JSON.");
+      }
+      throw error;
+    }
     if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
       throw new Error("--mapping must contain a JSON object.");
     }
