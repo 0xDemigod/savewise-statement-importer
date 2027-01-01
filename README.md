@@ -146,6 +146,8 @@ Run these examples from the repository root after `npm run build`. They use fict
 | 2 | `node dist/cli.js test/fixtures/partial.csv` | The JSON contains one valid transaction and an error for data row 2. Check the original amount, replace `n/a` in a working copy with the verified value and rerun. |
 | 3 | `node dist/cli.js test/fixtures/balance-mismatch.csv --verify-balances` | Data row 2 reports 102, but 110 minus 7 gives 103. Check the transaction order, amount and balance against the source before retrying. |
 
+CSV row errors use one-based **nonempty data rows** (the header is excluded; rejected nonempty rows still count). A blank record such as `,,` is skipped, and a quoted multiline description is one record, not multiple data rows. For example, `node dist/cli.js test/fixtures/record-numbering.csv` exits with 2 and reports the bad amount at data row 2: it is the third data record in the source (fourth CSV record including the header), on physical line 5. In contrast, a malformed-quote `SyntaxError` from `parseCsv` uses the one-based input CSV record number including the header and blank records. Inspect the source record rather than treating the reported number as a physical line.
+
 To see how a strict export handles the same rejected row, run `node dist/cli.js test/fixtures/partial.csv --format actual-csv`. It exits with 2 and writes nothing to stdout. The failed balance check above also leaves stdout empty.
 
 ## Contribute
