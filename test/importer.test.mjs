@@ -247,3 +247,14 @@ test("parseStatementDate validates optional 24-hour and AM/PM clock times", () =
     { localDate: "2026-04-02", at: new Date("2026-04-02T12:00:00.000Z") },
   );
 });
+
+test("card numbers and deposit identifiers never replace the transaction amount", () => {
+  for (const header of ["Credit Card Number", "Debit Card No.", "Deposit ID", "Withdrawal Reference", "CreditCardNumber", "Deposit_ID"]) {
+    const csv = `Date,Description,${header},Amount\n2026-04-02,Demo,1234,-25`;
+    assert.equal(importCsv(csv).parsed[0].signedAmountMinor, -2500n);
+    assert.throws(() => importCsv(`Date,Description,${header}\n2026-04-02,Demo,1234`), /mapping/i);
+  }
+  assert.equal(importCsv("Date,Description,Debit Card Amount\n2026-04-02,Demo,25").parsed[0].signedAmountMinor, -2500n);
+  const csv = "Date,Description,Debit Card Number,Debit Amount,Credit Amount\n2026-04-02,Demo,1234,25,";
+  assert.equal(importCsv(csv).parsed[0].signedAmountMinor, -2500n);
+});
