@@ -460,3 +460,14 @@ test("rejects NUL-only descriptions while preserving Unicode and multiline text"
   assert.ok(exported.includes("Café 東京"));
   assert.ok(exported.includes('"Line 1\nLine 2"'));
 });
+
+test("parseStatementDate rejects repeated punctuation in named dates", () => {
+  for (const raw of ["01-Jan,,,2026", "01-Jan--2026", "01 Jan,, 2026", "01-Jan2026"]) {
+    assert.equal(parseStatementDate(raw, "DD-MMM-YYYY"), null, raw);
+  }
+  for (const raw of ["01-Jan-2026", "01 Jan 2026", "1 Sept, 2026", "01-Jan.-26", "01 Jan , 2026"]) {
+    assert.ok(parseStatementDate(raw, "DD-MMM-YYYY"), raw);
+  }
+  const result = importCsv('Date,Description,Amount\n"01-Jan,,,2026",Demo,5', { dateFormat: "DD-MMM-YYYY" });
+  assert.equal(result.parsed.length, 0);
+});
