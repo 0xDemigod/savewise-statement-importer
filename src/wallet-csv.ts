@@ -1,9 +1,15 @@
 import { mapRows, type ColumnMapping, type DateFormat } from "./csv.js";
-import { MAX_MINOR, parseAmountToMinor } from "./money.js";
+import { MAX_MINOR, MoneyParseError, parseAmountToMinor } from "./money.js";
 import type { ImportResult } from "./browser.js";
 
 const mtn = "Date & Time,Payment Type,To/From,Account Name,Amount,Fees,Tax,Balance,Transaction ID,Reference";
 const telecel = "Receipt NO,Completion time,Initiation Time,Details,Transaction Status,Paid In,Withdrawn,Balance,Opposite Party";
+
+function checkAmountLine(value: string): void {
+  if (/[\r\n\v\f\u0085\u2028\u2029]/.test(value)) {
+    throw new MoneyParseError("Amount must be on one line");
+  }
+}
 
 // Only recognize complete layouts. Never skip a possible transaction as a preamble.
 export function walletCsv(rows: string[][], dateFormat?: DateFormat): ImportResult | undefined {
@@ -26,6 +32,7 @@ export function walletCsv(rows: string[][], dateFormat?: DateFormat): ImportResu
       if (cells.length !== header.length) throw new Error("Unexpected wallet column count");
       if (!isMtn) {
         if (cells[4].trim().toLowerCase() !== "completed") throw new Error("Transfer is not completed");
+        checkAmountLine(cells[6]);
         cells[6] = cells[6].trim().replace(/^-/, "");
       }
       const { parsed, errors } = mapRows([header, cells], mapping);
@@ -33,6 +40,8 @@ export function walletCsv(rows: string[][], dateFormat?: DateFormat): ImportResu
       const row = parsed[0];
       if (row.balanceMinor === null) throw new Error("Missing or invalid wallet balance");
       if (isMtn) {
+        checkAmountLine(cells[5]);
+        checkAmountLine(cells[6]);
         const charges = parseAmountToMinor(cells[5]) + parseAmountToMinor(cells[6]);
         if (row.signedAmountMinor > 0n && charges >= row.signedAmountMinor)
           throw new Error("Charges equal or exceed incoming amount");
