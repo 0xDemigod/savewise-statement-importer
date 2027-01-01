@@ -107,6 +107,46 @@ test("exact Amount takes priority over a Fee Amount column", () => {
   assert.equal(result.parsed[0].signedAmountMinor, 8800n);
 });
 
+test("duplicate Date headers require an explicit column", () => {
+  for (const columns of ["Date,Date", " date ,DATE"]) {
+    const csv = `${columns},Description,Amount\n2026-04-01,2026-04-02,Demo,12`;
+    const [header, ...rows] = parseCsv(csv);
+    const guessed = guessMapping(header, rows);
+    assert.equal(guessed.date, undefined);
+    assert.equal(guessed.dateFormat, undefined);
+    for (const options of [{}, { dateFormat: "YYYY-MM-DD" }]) {
+      assert.throws(() => importCsv(csv, options), (error) => {
+        assert.match(error.message, /multiple Date columns.*--mapping/i);
+        assert.doesNotMatch(error.message, /Demo|2026|12/);
+        return true;
+      });
+    }
+    for (const date of [0, 1]) {
+      const result = importCsv(csv, { mapping: { date, description: 2, amount: 3, dateFormat: "YYYY-MM-DD" } });
+      assert.equal(result.mapping.date, date);
+      assert.deepEqual(result.errors, []);
+      assert.equal(result.parsed[0].localDate, date === 0 ? "2026-04-01" : "2026-04-02");
+      assert.equal(result.parsed[0].signedAmountMinor, 1200n);
+    }
+    const invalid = importCsv(csv.replace("2026-04-02", "not a date"), {
+      mapping: { date: 1, description: 2, amount: 3, dateFormat: "YYYY-MM-DD" },
+    });
+    assert.equal(invalid.parsed.length, 0);
+    assert.match(invalid.errors[0].message, /Unrecognised date/);
+  }
+});
+
+test("distinct Date and Value Date headers keep their existing automatic mapping", () => {
+  for (const columns of ["Date,Value Date", "Transaction Date,Value Date", "Value Date,Transaction Date"]) {
+    const csv = `${columns},Description,Amount\n2026-04-01,2026-04-02,Demo,12`;
+    const result = importCsv(csv);
+    assert.equal(result.mapping.date, 0);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed[0].localDate, "2026-04-01");
+    assert.equal(result.parsed[0].signedAmountMinor, 1200n);
+  }
+});
+
 test("duplicate Amount headers require an explicit column", () => {
   for (const columns of ["Amount,Amount", " amount ,AMOUNT"]) {
     const csv = `Date,Description,${columns}\n2026-04-02,Demo,10,90`;

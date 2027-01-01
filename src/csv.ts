@@ -341,7 +341,7 @@ export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } 
   return [[...header, SIGNED_AMOUNT_HEADER], ...out];
 }
 
-export function hasDuplicateHeader(header: string[], name: "amount" | "balance" | "debit" | "credit"): boolean {
+export function hasDuplicateHeader(header: string[], name: "amount" | "balance" | "date" | "debit" | "credit"): boolean {
   return header.filter((h) => h.trim().toLowerCase() === name).length > 1;
 }
 
@@ -362,7 +362,8 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
       || /^(transaction|txn|trans|value|posting|credit|debit|booking|book|effective|settlement|payment|due)date(?:time)?$/i.test(name);
   });
   const firstDate = dateColumns.indexOf(true);
-  const date = find(/^(transaction |txn |trans\.? |value |posting )?date$/i)
+  const date = hasDuplicateHeader(header, "date") ? undefined
+    : find(/^(transaction |txn |trans\.? |value |posting )?date$/i)
     ?? (firstDate === -1 ? undefined : firstDate);
   const description = find(/descr|narrat|details|particular|memo|remark/i, /^trans(action|\.)?\s*type$/i);
   // A numeric card or deposit identifier is not a debit or credit.

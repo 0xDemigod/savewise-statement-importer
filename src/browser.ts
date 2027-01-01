@@ -48,6 +48,9 @@ export function normalize(rows: string[][], options: ImportOptions): ImportResul
   const validColumn = (index: unknown): index is number =>
     typeof index === "number" && Number.isInteger(index) && index >= 0 && index < width;
 
+  if (!options.mapping && date === undefined && hasDuplicateHeader(header, "date")) {
+    throw new Error("Multiple Date columns. Choose one in the mapping or use --mapping with a zero-based date index.");
+  }
   if (!options.mapping && amount === undefined && debit === undefined && credit === undefined) {
     for (const name of ["debit", "credit", "amount"] as const) {
       if (hasDuplicateHeader(header, name)) {
