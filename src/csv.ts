@@ -298,6 +298,7 @@ export const UNLISTED_CHANGE = "Balance change not listed on the statement";
  * move for keeps no amount, so it's shown but not imported. The total then matches the statement.
  */
 export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } = {}): string[][] {
+  if (typeof inferBalanceGaps !== "boolean") throw new TypeError("inferBalanceGaps must be a boolean.");
   if (rows.length === 0) return rows;
   const [header, ...input] = rows;
   const { before, after } = balanceColumns(header);

@@ -750,9 +750,16 @@ test("wallet gap inference is off unless requested, and derived cells preserve t
     ["2026-01-02", "Cash out", "5", "20", "15"],
     ["2026-01-03", "Cash in", "1", "14", "15"],
   ];
+  const error = { name: "TypeError", message: "inferBalanceGaps must be a boolean." };
+  for (const inferBalanceGaps of ["false", "true", 0, 1, null, {}, []]) {
+    assert.throws(() => withSignedAmount(rows, { inferBalanceGaps }), error);
+    assert.throws(() => withSignedAmount([], { inferBalanceGaps }), error);
+  }
+
   const derived = withSignedAmount(rows);
   assert.equal(derived.length, rows.length);
   assert.equal(derived[1][6], "10.00");
+  assert.deepEqual(withSignedAmount(rows, { inferBalanceGaps: false }), derived);
   const withGaps = withSignedAmount(rows, { inferBalanceGaps: true });
   assert.equal(withGaps.length, rows.length + 1);
   assert.equal(withGaps[3][1], "Balance change not listed on the statement");
