@@ -1203,3 +1203,35 @@ test("genuine Deposit and Withdrawal columns preserve transaction direction", ()
   assert.equal(result.parsed[0].signedAmountMinor, 10000n);
   assert.equal(result.parsed[1].signedAmountMinor, -2500n);
 });
+
+for (const csv of [
+  "Date,Memory,Details,Amount\n2026-01-01,3,Shop,-10",
+  "Date,Details,Memory,Amount\n2026-01-01,Shop,3,-10",
+]) {
+  test(`Memory is not treated as a Memo column: ${csv.split("\n")[0]}`, () => {
+    const result = importCsv(csv);
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed.length, 1);
+    assert.equal(result.parsed[0].description, "Shop");
+    assert.equal(result.parsed[0].signedAmountMinor, -1000n);
+  });
+}
+
+test("Memory alone is not selected as the description column", () => {
+  assert.throws(
+    () => importCsv("Date,Memory,Amount\n2026-01-01,3,-10"),
+    /Provide a mapping with date, description/,
+  );
+});
+
+for (const heading of ["Memo", "Payee Memo", "Transaction_Memo"]) {
+  test(`genuine ${heading} heading is still detected as description`, () => {
+    const result = importCsv(`Date,${heading},Amount\n2026-01-01,Shop,-10`);
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed.length, 1);
+    assert.equal(result.parsed[0].description, "Shop");
+    assert.equal(result.parsed[0].signedAmountMinor, -1000n);
+  });
+}

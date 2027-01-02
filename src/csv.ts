@@ -268,7 +268,7 @@ function findIn(headers: string[], ...patterns: RegExp[]): number | undefined {
 }
 
 function descriptionColumn(header: string[]): number | undefined {
-  return findIn(header, /^description$/i, /descr|narrat|details|particular|memo|remark/i, /^trans(action|\.)?\s*type$/i);
+  return findIn(header, /^description$/i, /descr|narrat|details|particular|(?<![a-z0-9])memo(?![a-z0-9])|remark/i, /^trans(action|\.)?\s*type$/i);
 }
 
 export const UNLISTED_CHANGE = "Balance change not listed on the statement";
