@@ -1,5 +1,5 @@
 import {
-  guessMapping, hasDuplicateHeader, mapRows, parseCsv, withSignedAmount,
+  guessMapping, hasDuplicateHeader, INVALID_MAPPING_MESSAGE, isDateFormat, mapRows, parseCsv, withSignedAmount,
   type ColumnMapping, type CsvParseOptions, type DateFormat, type ParsedRow, type RowError,
 } from "./csv.js";
 import { walletCsv } from "./wallet-csv.js";
@@ -32,8 +32,6 @@ export interface ImportResult {
   /** Set when the mapped signed amount comes from a change in row balances. */
   derivedAmounts: boolean;
 }
-
-const dateFormats = ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY", "DD-MMM-YYYY"];
 
 export function normalize(rows: string[][], options: ImportOptions): ImportResult {
   const hasHeader = options.hasHeader ?? true;
@@ -68,9 +66,9 @@ export function normalize(rows: string[][], options: ImportOptions): ImportResul
     throw new Error("Multiple Reference columns. Choose one in the mapping or use --mapping with a zero-based reference index.");
   }
   if (!validColumn(date) || !validColumn(description) ||
-      !dateFormat || !dateFormats.includes(dateFormat) ||
+      !isDateFormat(dateFormat) ||
       (amount === undefined && debit === undefined && credit === undefined)) {
-    throw new Error("Provide a mapping with date, description, date format, and amount or debit/credit columns.");
+    throw new Error(INVALID_MAPPING_MESSAGE);
   }
   const indices = [date, description, amount, debit, credit, reference, balance].filter((index) => index !== undefined);
   if (!indices.every(validColumn) || new Set(indices).size !== indices.length) {
