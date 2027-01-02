@@ -17,7 +17,7 @@ const MONEY_HEADER = /debit|credit|amount|withdraw|deposit|money\s*(in|out)|paid
 const NUMBER_HEADER = /debit|credit|amount|withdraw|deposit|money\s*(in|out)|paid\s*(in|out)|^dr\.?$|^cr\.?$|bal(ance)?|fee|levy|charge/i;
 const DATE_VALUE = /^(\d{1,2}[/.\- ](\d{1,2}|[A-Za-z]{3,9}\.?)[/.\- ,]+\d{2,4}|\d{4}-\d{2}-\d{2})/;
 /** Summary lines that sit inside the table but aren't transactions. */
-const NOT_A_TRANSACTION = /^(opening|closing|available|ledger)\s+bal|^bal(ance)?\s+(b\/?f|c\/?f|brought|carried)|^(brought|carried)\s+forward|^(sub-?)?totals?(?:\s+(?:debits?|credits?|withdrawals?|deposits?))?\s*:?$/i;
+const NOT_A_TRANSACTION = /^(opening|closing|available|ledger)\s+bal|^bal(ance)?\s+(b\/?f|c\/?f|brought|carried)|^(brought|carried)\s+forward|^total\s+amount\s*:?$|^(sub-?)?totals?(?:\s+(?:debits?|credits?|withdrawals?|deposits?))?\s*:?$/i;
 /** Lines that mean the table has ended on this page. */
 const TABLE_END = /^(page\s+\d+(\s+of\s+\d+)?|end of statement|important|disclaimer)/i;
 

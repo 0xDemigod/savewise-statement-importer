@@ -1,4 +1,4 @@
-import { mapRows, type ColumnMapping, type DateFormat } from "./csv.js";
+import { INVALID_MAPPING_MESSAGE, isDateFormat, mapRows, type ColumnMapping, type DateFormat } from "./csv.js";
 import { MAX_MINOR, MoneyParseError, parseAmountToMinor } from "./money.js";
 import type { ImportResult } from "./browser.js";
 
@@ -21,6 +21,9 @@ export function walletCsv(rows: string[][], dateFormat?: DateFormat): ImportResu
   if (!isMtn && !matches(telecel)) return;
   if (start && /^MTN/i.test(rows[0][0]) !== isMtn) throw new Error("Wallet title and columns disagree.");
   if (rows.length <= start + 1) throw new Error("The statement has no transaction rows.");
+  if (dateFormat !== undefined && !isDateFormat(dateFormat)) {
+    throw new Error(INVALID_MAPPING_MESSAGE);
+  }
   const mapping: ColumnMapping = isMtn
     ? { date: 0, description: 3, amount: 4, balance: 7, reference: 8, dateFormat: dateFormat ?? "DD/MM/YYYY" }
     : { date: 1, description: 3, credit: 5, debit: 6, balance: 7, reference: 0, dateFormat: dateFormat ?? "YYYY-MM-DD" };
