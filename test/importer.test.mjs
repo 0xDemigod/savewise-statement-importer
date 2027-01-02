@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { guessMapping, importCsv, importPdf, parseCsv, parseStatementDate, toActualCsv, toCsv, withSignedAmount } from "../dist/index.js";
+import { guessMapping, importCsv, importPdf, normalize, parseCsv, parseStatementDate, toActualCsv, toCsv, withSignedAmount } from "../dist/index.js";
 
 const fixture = (name) => new URL(`./fixtures/${name}`, import.meta.url);
 const example = new URL("../examples/mobile-money.csv", import.meta.url);
@@ -463,13 +463,48 @@ test("duplicate Date headers require an explicit column", () => {
 });
 
 test("distinct Date and Value Date headers keep their existing automatic mapping", () => {
-  for (const columns of ["Date,Value Date", "Transaction Date,Value Date", "Value Date,Transaction Date"]) {
+  for (const columns of ["Date,Value Date", "Value Date,Date"]) {
     const csv = `${columns},Description,Amount\n2026-04-01,2026-04-02,Demo,12`;
     const result = importCsv(csv);
     assert.equal(result.mapping.date, 0);
     assert.deepEqual(result.errors, []);
     assert.equal(result.parsed[0].localDate, "2026-04-01");
     assert.equal(result.parsed[0].signedAmountMinor, 1200n);
+  }
+});
+
+test("Transaction Date takes priority over Value Date in either column order", () => {
+  for (const [columns, values, transactionIndex, valueIndex] of [
+    ["Value Date,Transaction Date", "2027-01-02,2027-01-01", 1, 0],
+    ["Transaction Date,Value Date", "2027-01-01,2027-01-02", 0, 1],
+    [" value DATE ,TRANSACTION DATE", "2027-01-02,2027-01-01", 1, 0],
+  ]) {
+    const csv = `${columns},Description,Amount\n${values},Demo,10`;
+    const result = importCsv(csv);
+    assert.equal(result.mapping.date, transactionIndex, columns);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed[0].localDate, "2027-01-01");
+    assert.equal(result.parsed[0].signedAmountMinor, 1000n);
+    const explicit = importCsv(csv, {
+      mapping: { date: valueIndex, description: 2, amount: 3, dateFormat: "YYYY-MM-DD" },
+    });
+    assert.deepEqual(explicit.errors, []);
+    assert.equal(explicit.mapping.date, valueIndex);
+    assert.equal(explicit.parsed[0].localDate, "2027-01-02");
+    assert.equal(explicit.parsed[0].signedAmountMinor, 1000n);
+  }
+});
+
+test("Value Date alone and other previously preferred date headings remain valid", () => {
+  const valueOnly = importCsv("Value Date,Description,Amount\n2027-01-02,Demo,10");
+  assert.deepEqual(valueOnly.errors, []);
+  assert.equal(valueOnly.mapping.date, 0);
+  assert.equal(valueOnly.parsed[0].localDate, "2027-01-02");
+  for (const heading of ["Date", "Posting Date", "Txn Date"]) {
+    const result = importCsv(`${heading},Value Date,Transaction Date,Description,Amount\n2027-01-03,2027-01-02,2027-01-01,Demo,10`);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.mapping.date, 0);
+    assert.equal(result.parsed[0].localDate, "2027-01-03");
   }
 });
 
@@ -590,22 +625,26 @@ test("maps separate debit and credit and reports invalid amounts", () => {
   assert.deepEqual(result.errors.map((row) => row.rowNumber), [3, 4]);
 });
 
-test("importCsv validates hasHeader before choosing which rows to import", async () => {
+test("importCsv and normalize validate hasHeader before choosing which rows to import", async () => {
   const rows = "2027-01-01,First,10\n2027-01-02,Second,20";
   const mapping = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
   const error = { name: "TypeError", message: "hasHeader must be a boolean." };
   for (const hasHeader of ["false", "private-value", 0, 1, null, {}, []]) {
     assert.throws(() => importCsv(rows, { mapping, hasHeader }), error);
+    assert.throws(() => normalize(parseCsv(rows), { mapping, hasHeader }), error);
   }
   const wallet = await readFile(new URL("../examples/momo-lens/mtn-synthetic.csv", import.meta.url), "utf8");
   assert.throws(() => importCsv(wallet, { hasHeader: "false" }), error);
 
   const headerless = importCsv(rows, { mapping, hasHeader: false });
+  assert.deepEqual(normalize(parseCsv(rows), { mapping, hasHeader: false }), headerless);
   assert.deepEqual(headerless.parsed.map(row => [row.description, row.signedAmountMinor]), [
     ["First", 1000n], ["Second", 2000n],
   ]);
   for (const options of [{ hasHeader: true }, {}]) {
-    const result = importCsv("Date,Description,Amount\n" + rows, options);
+    const csv = "Date,Description,Amount\n" + rows;
+    const result = importCsv(csv, options);
+    assert.deepEqual(normalize(parseCsv(csv), options), result);
     assert.deepEqual(result.errors, []);
     assert.deepEqual(result.parsed, headerless.parsed);
   }
@@ -711,9 +750,16 @@ test("wallet gap inference is off unless requested, and derived cells preserve t
     ["2026-01-02", "Cash out", "5", "20", "15"],
     ["2026-01-03", "Cash in", "1", "14", "15"],
   ];
+  const error = { name: "TypeError", message: "inferBalanceGaps must be a boolean." };
+  for (const inferBalanceGaps of ["false", "true", 0, 1, null, {}, []]) {
+    assert.throws(() => withSignedAmount(rows, { inferBalanceGaps }), error);
+    assert.throws(() => withSignedAmount([], { inferBalanceGaps }), error);
+  }
+
   const derived = withSignedAmount(rows);
   assert.equal(derived.length, rows.length);
   assert.equal(derived[1][6], "10.00");
+  assert.deepEqual(withSignedAmount(rows, { inferBalanceGaps: false }), derived);
   const withGaps = withSignedAmount(rows, { inferBalanceGaps: true });
   assert.equal(withGaps.length, rows.length + 1);
   assert.equal(withGaps[3][1], "Balance change not listed on the statement");
@@ -728,6 +774,28 @@ test("wallet gap inference is off unless requested, and derived cells preserve t
 test("CSV output preserves numeric negatives and neutralizes formula-like text", () => {
   assert.equal(toCsv([["  =SAMPLE()", { number: "-100" }, 'a,"b"']]), '\'  =SAMPLE(),-100,"a,""b"""');
   assert.throws(() => toCsv([[{ number: "=1+2" }]]), /Invalid numeric/);
+});
+
+test("CSV numeric cells reject array members instead of coercing them", () => {
+  for (const value of [[23], ["-1.25"], [], ["23", "24"]]) {
+    assert.throws(() => toCsv([[{ number: value }]]), { message: "Invalid numeric CSV cell" });
+  }
+});
+
+test("CSV numeric cells reject non-string primitive members", () => {
+  for (const value of [23, -1.25, 0, true, null, undefined]) {
+    assert.throws(() => toCsv([[{ number: value }]]), { message: "Invalid numeric CSV cell" });
+  }
+});
+
+test("CSV numeric strings preserve decimal notation and ordinary text quoting", () => {
+  assert.equal(toCsv([
+    [{ number: "23.00" }, { number: "-1.25" }, { number: "0" }, "23"],
+    ['Fictional, "quoted"', "-1.25", "ordinary text"],
+  ]), '23.00,-1.25,0,23\r\n"Fictional, ""quoted""",\'-1.25,ordinary text');
+  for (const value of ["1e3", "", " 23", "23.", "+23", "23,00"]) {
+    assert.throws(() => toCsv([[{ number: value }]]), { message: "Invalid numeric CSV cell" });
+  }
 });
 
 test("extracts a synthetic multipage bank PDF with signed rows and leaves input bytes intact", async () => {
@@ -904,6 +972,21 @@ test("signed amounts reject conflicting credit and debit markers", () => {
   assert.deepEqual(result.errors.map(row => row.rowNumber), [1, 3, 5]);
   for (const error of result.errors) {
     assert.match(error.message, /sign conflicts.*marker/i);
+    assert.ok(!error.message.includes(amounts[error.rowNumber - 1]));
+  }
+  assert.throws(() => toActualCsv(result), /requires every source row/);
+});
+
+test("a plus sign inside accounting parentheses is rejected", () => {
+  const amounts = ["(+12)", "(+12) DR", "( + GHS 1,200.00 )", "+12", "(12)", "-12", "(-12)", "(12) DR", "+12 CR"];
+  const rows = amounts.map(amount => `2026-04-02,Demo,"${amount}"`);
+  const result = importCsv(["Date,Description,Amount", ...rows].join("\n"));
+  assert.deepEqual(result.parsed.map(row => [row.rowNumber, row.signedAmountMinor]), [
+    [4, 1200n], [5, -1200n], [6, -1200n], [7, -1200n], [8, -1200n], [9, 1200n],
+  ]);
+  assert.deepEqual(result.errors.map(row => row.rowNumber), [1, 2, 3]);
+  for (const error of result.errors) {
+    assert.match(error.message, /plus sign inside parentheses/i);
     assert.ok(!error.message.includes(amounts[error.rowNumber - 1]));
   }
   assert.throws(() => toActualCsv(result), /requires every source row/);
@@ -1203,3 +1286,35 @@ test("genuine Deposit and Withdrawal columns preserve transaction direction", ()
   assert.equal(result.parsed[0].signedAmountMinor, 10000n);
   assert.equal(result.parsed[1].signedAmountMinor, -2500n);
 });
+
+for (const csv of [
+  "Date,Memory,Details,Amount\n2026-01-01,3,Shop,-10",
+  "Date,Details,Memory,Amount\n2026-01-01,Shop,3,-10",
+]) {
+  test(`Memory is not treated as a Memo column: ${csv.split("\n")[0]}`, () => {
+    const result = importCsv(csv);
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed.length, 1);
+    assert.equal(result.parsed[0].description, "Shop");
+    assert.equal(result.parsed[0].signedAmountMinor, -1000n);
+  });
+}
+
+test("Memory alone is not selected as the description column", () => {
+  assert.throws(
+    () => importCsv("Date,Memory,Amount\n2026-01-01,3,-10"),
+    /Provide a mapping with date, description/,
+  );
+});
+
+for (const heading of ["Memo", "Payee Memo", "Transaction_Memo"]) {
+  test(`genuine ${heading} heading is still detected as description`, () => {
+    const result = importCsv(`Date,${heading},Amount\n2026-01-01,Shop,-10`);
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed.length, 1);
+    assert.equal(result.parsed[0].description, "Shop");
+    assert.equal(result.parsed[0].signedAmountMinor, -1000n);
+  });
+}
