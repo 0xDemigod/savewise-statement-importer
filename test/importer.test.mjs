@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { guessMapping, importCsv, importPdf, normalize, parseCsv, parseStatementDate, toActualCsv, toCsv, withSignedAmount } from "../dist/index.js";
+import { guessMapping, importCsv, importPdf, mapRows, normalize, parseCsv, parseStatementDate, toActualCsv, toCsv, withSignedAmount } from "../dist/index.js";
 
 const fixture = (name) => new URL(`./fixtures/${name}`, import.meta.url);
 const example = new URL("../examples/mobile-money.csv", import.meta.url);
@@ -692,6 +692,37 @@ test("importCsv and normalize validate hasHeader before choosing which rows to i
     assert.deepEqual(result.errors, []);
     assert.deepEqual(result.parsed, headerless.parsed);
   }
+});
+
+test("mapRows rejects non-boolean hasHeader before selecting rows", () => {
+  const rows = parseCsv("2027-01-01,First,10\n2027-01-02,Second,20");
+  const mapping = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
+  const error = { name: "TypeError", message: "hasHeader must be a boolean." };
+  for (const hasHeader of ["false", "true", "", 0, 1, null, {}, []]) {
+    assert.throws(() => mapRows(rows, mapping, { hasHeader }), error);
+    assert.throws(() => mapRows([], mapping, { hasHeader }), error);
+  }
+});
+
+test("mapRows retains both fictional payments with false, true or the default", () => {
+  const rows = parseCsv("2027-01-01,First,10\n2027-01-02,Second,20");
+  const mapping = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
+  const expected = [
+    [1, "2027-01-01", "First", 1000n],
+    [2, "2027-01-02", "Second", 2000n],
+  ];
+  const header = [["Date", "Description", "Amount"], ...rows];
+  for (const result of [
+    mapRows(rows, mapping, { hasHeader: false }),
+    mapRows(header, mapping, { hasHeader: true }),
+    mapRows(header, mapping),
+    mapRows(header, mapping, { hasHeader: undefined }),
+  ]) {
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(result.parsed.map(({ rowNumber, localDate, description, signedAmountMinor }) =>
+      [rowNumber, localDate, description, signedAmountMinor]), expected);
+  }
+  assert.deepEqual(mapRows([], mapping, { hasHeader: false }), { parsed: [], errors: [] });
 });
 
 test("explicit mapping handles headerless CSV and rejects invalid columns", () => {
