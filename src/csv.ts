@@ -58,7 +58,14 @@ export function parseCsv(text: string, { delimiter = "," }: CsvParseOptions = {}
   return rows;
 }
 
-export type DateFormat = "YYYY-MM-DD" | "DD/MM/YYYY" | "MM/DD/YYYY" | "DD-MMM-YYYY";
+export const DATE_FORMATS = ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY", "DD-MMM-YYYY"] as const;
+export type DateFormat = (typeof DATE_FORMATS)[number];
+export const INVALID_MAPPING_MESSAGE =
+  "Provide a mapping with date, description, date format, and amount or debit/credit columns.";
+
+export function isDateFormat(value: unknown): value is DateFormat {
+  return typeof value === "string" && (DATE_FORMATS as readonly string[]).includes(value);
+}
 
 export type ColumnMapping = {
   date: number;

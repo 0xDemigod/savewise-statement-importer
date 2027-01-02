@@ -176,3 +176,59 @@ test("rejects a bare ASCII minus in Telecel Withdrawn cells while keeping empty,
     assert.equal(result.parsed[0].signedAmountMinor, expected, JSON.stringify([paidIn, withdrawn]));
   }
 });
+
+test("rejects invalid dateFormat once on recognized MTN and Telecel layouts without echoing the option", () => {
+  const telecelSample = [
+    "Receipt NO,Completion time,Initiation Time,Details,Transaction Status,Paid In,Withdrawn,Balance,Opposite Party",
+    "001,2026-09-01 09:00:00,2026-09-01 08:59:55,Demo,Completed,1500,0,1500,Demo",
+    "002,2026-09-02 09:00:00,2026-09-02 08:59:55,Demo,Completed,500,0,2000,Demo",
+  ].join("\n");
+  const expectedMessage = "Provide a mapping with date, description, date format, and amount or debit/credit columns.";
+  for (const input of [telecelSample, tel, mtn]) {
+    for (const dateFormat of ["typo", "", "DD-MM-YYYY", "toString", null, 123]) {
+      assert.throws(
+        () => importCsv(input, { dateFormat }),
+        (error) => {
+          assert.equal(error.message, expectedMessage);
+          if (typeof dateFormat === "string" && dateFormat.length > 0) {
+            assert.equal(error.message.includes(dateFormat), false);
+          }
+          return true;
+        },
+        JSON.stringify(dateFormat),
+      );
+    }
+  }
+});
+
+test("retains valid dateFormat overrides and defaults for MTN and Telecel layouts", () => {
+  const mtnHeader = "Date & Time,Payment Type,To/From,Account Name,Amount,Fees,Tax,Balance,Transaction ID,Reference";
+  const mtnMonthFirst = `${mtnHeader}\n09/02/2026 10:00:00,TRANSFER,Alice,Demo,100.00,0.00,0.00,100.00,TX1,REF1`;
+  const mtnOverride = importCsv(mtnMonthFirst, { dateFormat: "MM/DD/YYYY" });
+  assert.deepEqual(mtnOverride.errors, []);
+  assert.equal(mtnOverride.mapping.dateFormat, "MM/DD/YYYY");
+  assert.equal(mtnOverride.parsed[0].localDate, "2026-09-02");
+  assert.equal(mtnOverride.parsed[0].signedAmountMinor, 10000n);
+
+  const mtnDefault = importCsv(mtnMonthFirst);
+  assert.deepEqual(mtnDefault.errors, []);
+  assert.equal(mtnDefault.mapping.dateFormat, "DD/MM/YYYY");
+  assert.equal(mtnDefault.parsed[0].localDate, "2026-02-09");
+
+  const telHeader = "Receipt NO,Completion time,Initiation Time,Details,Transaction Status,Paid In,Withdrawn,Balance,Opposite Party";
+  const telDayFirst = `${telHeader}\n001,02/09/2026 09:00:00,02/09/2026 08:59:55,Demo,Completed,1500,0,1500,Demo`;
+  const telOverride = importCsv(telDayFirst, { dateFormat: "DD/MM/YYYY" });
+  assert.deepEqual(telOverride.errors, []);
+  assert.equal(telOverride.mapping.dateFormat, "DD/MM/YYYY");
+  assert.equal(telOverride.parsed[0].localDate, "2026-09-02");
+  assert.equal(telOverride.parsed[0].signedAmountMinor, 150000n);
+
+  const telMonthFirst = importCsv(telDayFirst, { dateFormat: "MM/DD/YYYY" });
+  assert.deepEqual(telMonthFirst.errors, []);
+  assert.equal(telMonthFirst.mapping.dateFormat, "MM/DD/YYYY");
+  assert.equal(telMonthFirst.parsed[0].localDate, "2026-02-09");
+
+  const telDefault = importCsv(tel);
+  assert.deepEqual(telDefault.errors, []);
+  assert.equal(telDefault.mapping.dateFormat, "YYYY-MM-DD");
+});
