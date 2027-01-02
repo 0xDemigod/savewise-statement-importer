@@ -2,7 +2,7 @@
 
 A TypeScript library and CLI that normalize bank and mobile-money statements from CSV or text PDFs. Parsing runs locally on Node.js 22 or later. The importer does not need a database, API key, or connection to SaveWise.
 
-[Open the free statement converter](https://savewise-statement-converter.vercel.app/). Try a synthetic file first. CSV and text PDF parsing take place in the browser. No statement uploads, accounts, analytics or remote dependencies are needed. The browser supports CSV, Actual Budget CSV, JSON, Excel and a Firefly III column layout. Check mappings and signed amounts before importing into a ledger. Firefly III end-to-end imports remain unverified.
+[Open the free statement converter](https://savewise-statement-converter.vercel.app/). Try a synthetic file first. CSV and text PDF parsing take place in the browser. No statement uploads, accounts, analytics or remote dependencies are needed. The browser supports CSV, Actual Budget CSV, JSON, Excel and a Firefly III column layout. If a description or reference contains a character that Excel cannot store, the converter shows the worksheet row and field and keeps the preview available. Choose JSON to preserve the original text. Check mappings and signed amounts before importing into a ledger. Firefly III end-to-end imports remain unverified.
 
 ## Install and try it
 
