@@ -414,6 +414,7 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
       || /^(?:credit|debit)\s+card$/i.test(words.trim())
       || /^transaction[\s-]+amount[\s-]+code$/i.test(label);
     const adjustment = /^(?:tax|discount)(?:[\s-]+(?:amount|value))?$/i.test(label)
+      || /^withdrawal[\s-]+charges?(?:[\s-]+amount)?$/i.test(label)
       || /^(?:service[\s-]+charge|commission|withholding[\s-]+tax)[\s-]+amount$/i.test(label);
     return dateColumns[i] || identifier || adjustment || /\bfees?\b/i.test(words) ? "" : normalizeAmountHeader(h);
   });
