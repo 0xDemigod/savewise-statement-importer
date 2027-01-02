@@ -1207,6 +1207,32 @@ test("duplicate split headings require an explicit choice without exposing row d
   assert.equal(importCsv(split).parsed[0].signedAmountMinor, 2000n);
 });
 
+test("duplicate Money Out headings require explicit mapping choices", () => {
+  const row = "2027-01-01,Shop,5,90,0";
+  for (const columns of ["Money Out,Money Out,Money In", "Money Out, money OUT ,Money In"]) {
+    const header = `Date,Description,${columns}`;
+    const csv = `${header}\n${row}`;
+    const [headings, ...rows] = parseCsv(csv);
+    const guess = guessMapping(headings, rows);
+    assert.equal(guess.debit, undefined);
+    assert.equal(guess.credit, undefined);
+    assert.throws(() => importCsv(csv), /multiple Debit columns.*--mapping.*debit index/i);
+
+    const mapping = { date: 0, description: 1, debit: 3, credit: 4, dateFormat: "YYYY-MM-DD" };
+    const selected = importCsv(csv, { mapping });
+    assert.equal(selected.parsed[0].localDate, "2027-01-01");
+    assert.equal(selected.parsed[0].signedAmountMinor, -9000n);
+    assert.match(toActualCsv(selected), /2027-01-01,Shop,-90\.00,/);
+
+    const balanced = importCsv(`${header},Balance Before,Balance After\n${row},100,75`);
+    assert.equal(balanced.parsed[0].signedAmountMinor, -2500n);
+    const signed = importCsv(`${header},Signed Amount\n${row},-12`);
+    assert.equal(signed.parsed[0].signedAmountMinor, -1200n);
+  }
+  const ordinary = importCsv("Date,Description,Money Out,Money In\n2027-01-01,Shop,5,0\n2027-01-02,Refund,0,20");
+  assert.deepEqual(ordinary.parsed.map(row => row.signedAmountMinor), [-500n, 2000n]);
+});
+
 test("rejects NUL-only descriptions while preserving Unicode and multiline text", () => {
   for (const desc of [String.fromCharCode(0), "\0\0", " \0 "]) {
     for (const csv of [
