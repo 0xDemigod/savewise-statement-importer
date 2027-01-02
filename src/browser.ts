@@ -35,8 +35,14 @@ export interface ImportResult {
 
 const dateFormats = ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY", "DD-MMM-YYYY"];
 
+function resolveHasHeader(hasHeader: unknown): boolean {
+  if (hasHeader === undefined) return true;
+  if (typeof hasHeader !== "boolean") throw new TypeError("hasHeader must be a boolean.");
+  return hasHeader;
+}
+
 export function normalize(rows: string[][], options: ImportOptions): ImportResult {
-  const hasHeader = options.hasHeader ?? true;
+  const hasHeader = resolveHasHeader(options.hasHeader);
   if (rows.length <= Number(hasHeader)) throw new Error("The statement has no transaction rows.");
   if (!hasHeader && !options.mapping) throw new Error("Headerless CSV requires an explicit mapping.");
   if (options.mapping && options.dateFormat) throw new Error("Set dateFormat in the explicit mapping.");
@@ -85,12 +91,10 @@ export function normalize(rows: string[][], options: ImportOptions): ImportResul
 }
 
 export function importCsv(text: string, options: CsvImportOptions = {}): ImportResult {
-  if (options.hasHeader !== undefined && typeof options.hasHeader !== "boolean") {
-    throw new TypeError("hasHeader must be a boolean.");
-  }
+  const hasHeader = resolveHasHeader(options.hasHeader);
   if (new TextEncoder().encode(text).length > MAX_STATEMENT_BYTES) throw new Error("CSV exceeds 20 MiB");
   const rows = parseCsv(text, options);
-  if (!options.mapping && options.hasHeader !== false) {
+  if (!options.mapping && hasHeader) {
     const wallet = walletCsv(rows, options.dateFormat);
     if (wallet) return wallet;
   }
