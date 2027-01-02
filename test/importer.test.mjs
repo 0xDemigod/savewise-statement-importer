@@ -495,6 +495,50 @@ test("Transaction Date takes priority over Value Date in either column order", (
   }
 });
 
+test("Date & Time takes priority over Due Date in either column order", () => {
+  for (const [columns, values, timestampIndex, dueIndex] of [
+    ["Due Date,Date & Time", "2026-01-01,2026-02-02", 1, 0],
+    ["Date & Time,Due Date", "2026-02-02,2026-01-01", 0, 1],
+    [" due DATE ,DATE & TIME", "2026-01-01,2026-02-02", 1, 0],
+  ]) {
+    const csv = `${columns},Description,Amount\n${values},Shop,-10`;
+    const result = importCsv(csv);
+    assert.equal(result.mapping.date, timestampIndex, columns);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed[0].localDate, "2026-02-02");
+    assert.equal(result.parsed[0].signedAmountMinor, -1000n);
+    const explicit = importCsv(csv, {
+      mapping: { date: dueIndex, description: 2, amount: 3, dateFormat: "YYYY-MM-DD" },
+    });
+    assert.deepEqual(explicit.errors, []);
+    assert.equal(explicit.mapping.date, dueIndex);
+    assert.equal(explicit.parsed[0].localDate, "2026-01-01");
+    assert.equal(explicit.parsed[0].signedAmountMinor, -1000n);
+  }
+});
+
+test("Due Date preference keeps unrelated date choices and rejects invalid timestamps", () => {
+  for (const [columns, values, date, localDate] of [
+    ["Due Date", "2026-01-01", 0, "2026-01-01"],
+    ["Settlement Date,Due Date,Date & Time", "2026-03-03,2026-01-01,2026-02-02", 0, "2026-03-03"],
+    ["Due Date,Date & Time,Value Date,Transaction Date", "2026-01-01,2026-02-02,2026-04-04,2026-03-03", 3, "2026-03-03"],
+  ]) {
+    const result = importCsv(`${columns},Description,Amount\n${values},Shop,-10`);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.mapping.date, date);
+    assert.equal(result.parsed[0].localDate, localDate);
+    assert.equal(result.parsed[0].signedAmountMinor, -1000n);
+  }
+  const invalid = importCsv("Due Date,Date & Time,Description,Amount\n2026-01-01,not a date,Shop,-10", {
+    dateFormat: "YYYY-MM-DD",
+  });
+  assert.equal(invalid.mapping.date, 1);
+  assert.equal(invalid.parsed.length, 0);
+  assert.deepEqual(invalid.errors.map(({ rowNumber, message }) => ({ rowNumber, message })), [
+    { rowNumber: 1, message: "Unrecognised date (expected YYYY-MM-DD)" },
+  ]);
+});
+
 test("Value Date alone and other previously preferred date headings remain valid", () => {
   const valueOnly = importCsv("Value Date,Description,Amount\n2027-01-02,Demo,10");
   assert.deepEqual(valueOnly.errors, []);
