@@ -397,8 +397,11 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
   const preferredDate = namedDate !== undefined && /^value date$/i.test(header[namedDate].trim())
     ? find(/^transaction date$/i) ?? namedDate
     : namedDate;
+  const fallbackDate = firstDate !== -1 && /^due date$/i.test(header[firstDate].trim())
+    ? find(/^date & time$/i) ?? firstDate
+    : firstDate;
   const date = hasDuplicateHeader(header, "date") ? undefined
-    : preferredDate ?? (firstDate === -1 ? undefined : firstDate);
+    : preferredDate ?? (fallbackDate === -1 ? undefined : fallbackDate);
   const description = descriptionColumn(header);
   // Exclude identifiers, fees and standalone adjustments when looking for the transaction amount.
   const headingWords = header.map((h) => h.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " "));
