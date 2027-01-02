@@ -446,8 +446,9 @@ export function toCsv(rows: CsvValue[][]): string {
       r
         .map((c) => {
           if (typeof c === "string") return csvCell(c);
-          if (!/^-?\d+(\.\d+)?$/.test(c.number)) throw new Error("Invalid numeric CSV cell");
-          return c.number;
+          const number = c.number;
+          if (typeof number !== "string" || !/^-?\d+(\.\d+)?$/.test(number)) throw new Error("Invalid numeric CSV cell");
+          return number;
         })
         .join(","),
     )
