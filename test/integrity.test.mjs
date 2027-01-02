@@ -152,8 +152,24 @@ test("rows with surplus CSV fields are rejected in both standard and wallet impo
   assert.match(wallet.errors[0].message, /more fields/);
 });
 
+const line = (y, ...cells) => cells.map((str, i) => ({ str, x: i * 160, y, width: 60, height: 10 }));
+
+test("dated Total Amount summaries do not duplicate PDF purchases", () => {
+  for (const label of ["Total Amount", "Total Amount:"]) {
+    const page = [
+      ...line(100, "Date", "Description", "Amount"),
+      ...line(80, "2027-01-01", "Total Fuel Station", "-10"),
+      ...line(60, "2027-01-01", "Total Amount Books", "-3.50"),
+      ...line(40, "2027-01-01", label, "-13.50"),
+    ];
+    assert.deepEqual(tableFromPdfWords([page]).rows, [
+      ["2027-01-01", "Total Fuel Station", "-10"],
+      ["2027-01-01", "Total Amount Books", "-3.50"],
+    ]);
+  }
+});
+
 test("PDF purchases starting with Total or Subtotal survive alongside summary rows", () => {
-  const line = (y, ...values) => values.map((str, i) => ({ str, x: i * 160, y, width: 60, height: 10 }));
   const table = tableFromPdfWords([[
     ...line(120, "Date", "Description", "Amount"),
     ...line(100, "2027-01-01", "Total Fuel Station", "-10"),
