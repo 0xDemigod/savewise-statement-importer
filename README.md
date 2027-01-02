@@ -6,7 +6,7 @@ A TypeScript library and CLI that normalize bank and mobile-money statements fro
 
 ## Install and try it
 
-SaveWise 0.3.15 is an unpublished candidate. It ignores Withdrawal Charge when selecting payment amounts, prefers Date & Time over a fallback Due Date and rejects line breaks between a time and AM or PM. Valid multiline descriptions remain intact.
+SaveWise 0.3.15 ignores Withdrawal Charge when selecting payment amounts, prefers Date & Time over a fallback Due Date and rejects line breaks between a time and AM or PM. Valid multiline descriptions remain intact.
 
 
 JavaScript callers should pass booleans for `hasHeader` and `inferBalanceGaps`, a supported date format for wallet imports and decimal strings for numeric `toCsv` cells. Invalid values now raise errors. Valid TypeScript calls keep their existing signatures.
@@ -32,7 +32,7 @@ npx statement-importer wallet.csv --verify-balances --format actual-csv
 
 The two signed amounts are `100.00` and `-10.50`. The second row shows a transfer of 10.00, but the wallet balance fell by 10.50. SaveWise includes the extra 0.50 in the movement. Check the opening amount separately.
 
-**Check the mapping before importing.** In this candidate, headings such as [Credit Score or Debit Limit](https://github.com/EricJunior1/savewise-statement-importer/issues/30) can override Amount. [Repeated before or after balances](https://github.com/EricJunior1/savewise-statement-importer/issues/31) can also change the sign of a transaction. Use an [explicit mapping](#column-mapping) for a trusted signed amount or clean up ambiguous headings first.
+**Check the mapping before importing.** In this release, headings such as [Credit Score or Debit Limit](https://github.com/EricJunior1/savewise-statement-importer/issues/30) can override Amount. [Repeated before or after balances](https://github.com/EricJunior1/savewise-statement-importer/issues/31) can also change the sign of a transaction. Use an [explicit mapping](#column-mapping) for a trusted signed amount or clean up ambiguous headings first.
 
 ## Ghana wallet CSV examples
 
@@ -201,7 +201,7 @@ Browse [unassigned starter issues](https://github.com/EricJunior1/savewise-state
 
 ## Contributors
 
-Thank you to the 23 community contributors whose 69 merged pull requests helped shape this candidate. The links below credit each author and show their changes.
+Thank you to the 23 community contributors whose 69 merged pull requests helped shape this release. The links below credit each author and show their changes.
 
 | Contributor | Merged work |
 | --- | --- |
