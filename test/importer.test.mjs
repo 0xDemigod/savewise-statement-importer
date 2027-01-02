@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { guessMapping, importCsv, importPdf, parseCsv, parseStatementDate, toActualCsv, toCsv, withSignedAmount } from "../dist/index.js";
+import { guessMapping, importCsv, importPdf, normalize, parseCsv, parseStatementDate, toActualCsv, toCsv, withSignedAmount } from "../dist/index.js";
 
 const fixture = (name) => new URL(`./fixtures/${name}`, import.meta.url);
 const example = new URL("../examples/mobile-money.csv", import.meta.url);
@@ -590,22 +590,26 @@ test("maps separate debit and credit and reports invalid amounts", () => {
   assert.deepEqual(result.errors.map((row) => row.rowNumber), [3, 4]);
 });
 
-test("importCsv validates hasHeader before choosing which rows to import", async () => {
+test("importCsv and normalize validate hasHeader before choosing which rows to import", async () => {
   const rows = "2027-01-01,First,10\n2027-01-02,Second,20";
   const mapping = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
   const error = { name: "TypeError", message: "hasHeader must be a boolean." };
   for (const hasHeader of ["false", "private-value", 0, 1, null, {}, []]) {
     assert.throws(() => importCsv(rows, { mapping, hasHeader }), error);
+    assert.throws(() => normalize(parseCsv(rows), { mapping, hasHeader }), error);
   }
   const wallet = await readFile(new URL("../examples/momo-lens/mtn-synthetic.csv", import.meta.url), "utf8");
   assert.throws(() => importCsv(wallet, { hasHeader: "false" }), error);
 
   const headerless = importCsv(rows, { mapping, hasHeader: false });
+  assert.deepEqual(normalize(parseCsv(rows), { mapping, hasHeader: false }), headerless);
   assert.deepEqual(headerless.parsed.map(row => [row.description, row.signedAmountMinor]), [
     ["First", 1000n], ["Second", 2000n],
   ]);
   for (const options of [{ hasHeader: true }, {}]) {
-    const result = importCsv("Date,Description,Amount\n" + rows, options);
+    const csv = "Date,Description,Amount\n" + rows;
+    const result = importCsv(csv, options);
+    assert.deepEqual(normalize(parseCsv(csv), options), result);
     assert.deepEqual(result.errors, []);
     assert.deepEqual(result.parsed, headerless.parsed);
   }
