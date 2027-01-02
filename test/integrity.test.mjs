@@ -233,6 +233,30 @@ test("strict CLI produces no stdout for rejected rows or unverifiable balances",
   assert.match(valid.stdout, /TRANSFER,-10.50,example-02/);
 });
 
+test("strict CLI requires a mapping for repeated Money Out headings", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "savewise-money-out-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const statement = join(directory, "demo.csv");
+  const config = join(directory, "map.json");
+  writeFileSync(statement, "Date,Description,Money Out,Money Out,Money In\n2027-01-01,Shop,5,90,0\n");
+  const run = (...args) => spawnSync(process.execPath, [
+    fileURLToPath(new URL("../dist/cli.js", import.meta.url)), statement,
+    "--format", "actual-csv", ...args,
+  ], { encoding: "utf8" });
+  const rejected = run();
+  assert.equal(rejected.status, 1, rejected.stdout);
+  assert.equal(rejected.stdout, "");
+  assert.match(rejected.stderr, /multiple Debit columns.*--mapping.*debit index/i);
+  assert.doesNotMatch(rejected.stderr, /Shop|90\.00|,5,90,0/);
+
+  writeFileSync(config, JSON.stringify({
+    date: 0, description: 1, debit: 3, credit: 4, dateFormat: "YYYY-MM-DD",
+  }));
+  const selected = run("--mapping", config);
+  assert.equal(selected.status, 0, selected.stderr);
+  assert.equal(selected.stdout, "Date,Description,Amount,Reference\r\n2027-01-01,Shop,-90.00,\r\n");
+});
+
 test("CLI accepts an explicit month-first date format", () => {
   const result = cli("./fixtures/slash-dates.csv", "--date-format", "MM/DD/YYYY");
   assert.equal(result.status, 0, result.stderr);
