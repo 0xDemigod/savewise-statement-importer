@@ -206,6 +206,7 @@ function money(v: string | undefined): bigint | null {
 }
 
 export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = true, derivedAmounts = false } = {}): { parsed: ParsedRow[]; errors: RowError[] } {
+  if (typeof hasHeader !== "boolean") throw new TypeError("hasHeader must be a boolean.");
   const parsed: ParsedRow[] = [];
   const errors: RowError[] = [];
   const balances = derivedAmounts ? balanceColumns(rows[0]) : undefined;
@@ -285,6 +286,16 @@ function descriptionColumn(header: string[]): number | undefined {
   return findIn(header, /^description$/i, /descr|narrat|details|particular|(?<![a-z0-9])memo(?![a-z0-9])|remark/i, /^trans(action|\.)?\s*type$/i);
 }
 
+// The whole heading must name a fee, so "Tax ID", "Tax Rate" and "Amount before tax" don't count.
+// A fee heading missed here only leaves the gap as a separate adjustment.
+const FEE_HEADING = /^(?:(?:transaction|transfer|service|processing|withdrawal|bank|agent|network|momo|sms|e|electronic|withholding)[\s-]+)*(?:fees?|levy|levies|tax|taxes|charges?)(?:[\s-]+(?:amount|value))?$/i;
+
+/** Does a column hold the money charged for a fee, levy or tax? */
+function isFeeHeading(heading: string): boolean {
+  const words = heading.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ").trim();
+  return FEE_HEADING.test(words.replace(/\s*\((?:GHS|GHC|GH₵|₵)\)$/i, ""));
+}
+
 export const UNLISTED_CHANGE = "Balance change not listed on the statement";
 
 /**
@@ -296,8 +307,9 @@ export const UNLISTED_CHANGE = "Balance change not listed on the statement";
  * wallet) and leaves some deductions out entirely. Walking the balances in time order finds those
  * gaps: a gap's own row (the 0-balance row whose amount matches, else the one printed with a 0
  * amount) gets the gap as its amount, with its balances filled in; a gap with no such row becomes
- * one clearly labelled extra row. A 0-balance row the balance didn't
- * move for keeps no amount, so it's shown but not imported. The total then matches the statement.
+ * one clearly labelled extra row. A 0-balance row that the balance didn't move for, or whose
+ * amount conflicts with the gap, keeps no amount, so it's shown but not imported. The total then
+ * matches the statement.
  */
 export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } = {}): string[][] {
   if (typeof inferBalanceGaps !== "boolean") throw new TypeError("inferBalanceGaps must be a boolean.");
@@ -330,8 +342,10 @@ export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } 
 
   const dateCol = header.findIndex((h) => /date/i.test(h));
   const amountCol = header.findIndex((h) => /^amount$/i.test(h.trim()));
+  const feeCols = header.flatMap((h, i) => (isFeeHeading(h) ? [i] : []));
   const descCol = descriptionColumn(header);
   const extra = new Map<number, string[][]>(); // rows to add just before (in time) body[i]
+  const magnitude = (v: bigint) => (v < 0n ? -v : v);
   let prevAfter: bigint | null = null;
   let pending: number[] = [];
   for (const i of order) {
@@ -341,13 +355,20 @@ export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } 
     }
     const gap = prevAfter === null ? 0n : bal[i].b! - prevAfter;
     if (gap !== 0n) {
-      // The gap's own row: the one whose amount matches it, else the only one printed with 0.
+      // The gap's own row: the one whose amount matches it, else the only one printed with no amount.
       const zero = pending.filter((k) => bal[k].b === 0n && bal[k].a === 0n);
       const amountOf = (k: number) => (amountCol >= 0 ? money(body[k][amountCol]) : null);
-      const size = gap < 0n ? -gap : gap;
-      const matching = zero.filter((k) => amountOf(k) === size);
+      const size = magnitude(gap);
+      const matching = zero.filter((k) => {
+        const amount = amountOf(k);
+        if (!amount || (amount < 0n && gap > 0n)) return false;
+        const printed = magnitude(amount);
+        // The balance also moves by the row's own fees: more goes out, or less comes in.
+        const fees = feeCols.reduce((sum, c) => sum + magnitude(money(body[k][c]) ?? 0n), 0n);
+        return size === printed || size === (gap < 0n ? printed + fees : printed - fees);
+      });
       const blank = zero.filter((k) => !amountOf(k));
-      const lone = matching.length === 1 ? matching[0] : blank.length === 1 ? blank[0] : zero.length === 1 ? zero[0] : -1;
+      const lone = matching.length === 1 ? matching[0] : blank.length === 1 ? blank[0] : -1;
       if (lone >= 0) {
         body[lone][before] = minorToDecimalString(prevAfter!);
         body[lone][after] = minorToDecimalString(bal[i].b!);
@@ -382,7 +403,9 @@ function normalizeAmountHeader(header: string): string {
 }
 
 export function hasDuplicateHeader(header: string[], name: "amount" | "balance" | "date" | "debit" | "credit" | "reference"): boolean {
-  return header.filter((h) => normalizeAmountHeader(h) === name).length > 1;
+  const normalized = header.map(normalizeAmountHeader);
+  return normalized.filter((h) => h === name).length > 1
+    || (name === "debit" && normalized.filter((h) => h === "money out").length > 1);
 }
 
 /** Guess a column mapping from header names and the first data rows. */
