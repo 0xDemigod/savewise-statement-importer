@@ -82,7 +82,8 @@ export type ColumnMapping = {
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
 /** An optional time after the date ("27/10/2026 14:05", "27-Oct-2026 2:05 PM"). */
-const TIME = String.raw`(?:(?: +|T)(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AaPp][Mm]))?)?`;
+// Allow same-line whitespace before AM/PM, but not line breaks within the clock.
+const TIME = String.raw`(?:(?: +|T)(\d{1,2}):(\d{2})(?::(\d{2}))?(?:[^\S\r\n\v\f\u2028\u2029]*([AaPp][Mm]))?)?`;
 const ISO_DATE = new RegExp(String.raw`^(\d{4})-(\d{2})-(\d{2})${TIME}$`);
 const SLASHED = new RegExp(String.raw`^(\d{1,2})([/.\-])(\d{1,2})\2(\d{4})${TIME}$`);
 const NAMED_MONTH = new RegExp(String.raw`^(\d{1,2})[- ]([A-Za-z]{3,9})\.?(?: *[-,] *| +)(\d{4}|\d{2})${TIME}$`);
