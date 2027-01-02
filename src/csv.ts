@@ -382,7 +382,9 @@ function normalizeAmountHeader(header: string): string {
 }
 
 export function hasDuplicateHeader(header: string[], name: "amount" | "balance" | "date" | "debit" | "credit" | "reference"): boolean {
-  return header.filter((h) => normalizeAmountHeader(h) === name).length > 1;
+  const normalized = header.map(normalizeAmountHeader);
+  return normalized.filter((h) => h === name).length > 1
+    || (name === "debit" && normalized.filter((h) => h === "money out").length > 1);
 }
 
 /** Guess a column mapping from header names and the first data rows. */
