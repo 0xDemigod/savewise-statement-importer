@@ -6,7 +6,8 @@ A TypeScript library and CLI that normalize bank and mobile-money statements fro
 
 ## Install and try it
 
-SaveWise 0.3.14 prefers Transaction Date over Value Date, distinguishes Memo from Memory and keeps dated Total Amount summaries out of PDF purchases. It rejects contradictory signs such as `(+12)` and stops Excel downloads that would lose characters. Use JSON to preserve those values. For semicolon CSV files, use `statement-importer payments.csv --delimiter ';'`.
+SaveWise 0.3.15 ignores Withdrawal Charge when selecting payment amounts, prefers Date & Time over a fallback Due Date and rejects line breaks between a time and AM or PM. Valid multiline descriptions remain intact.
+
 
 JavaScript callers should pass booleans for `hasHeader` and `inferBalanceGaps`, a supported date format for wallet imports and decimal strings for numeric `toCsv` cells. Invalid values now raise errors. Valid TypeScript calls keep their existing signatures.
 
@@ -31,7 +32,7 @@ npx statement-importer wallet.csv --verify-balances --format actual-csv
 
 The two signed amounts are `100.00` and `-10.50`. The second row shows a transfer of 10.00, but the wallet balance fell by 10.50. SaveWise includes the extra 0.50 in the movement. Check the opening amount separately.
 
-**Check the mapping before importing.** In 0.3.14, headings such as [Credit Score or Debit Limit](https://github.com/EricJunior1/savewise-statement-importer/issues/30) can override Amount. [Repeated before or after balances](https://github.com/EricJunior1/savewise-statement-importer/issues/31) can also change the sign of a transaction. Use an [explicit mapping](#column-mapping) for a trusted signed amount or clean up ambiguous headings first.
+**Check the mapping before importing.** In this release, headings such as [Credit Score or Debit Limit](https://github.com/EricJunior1/savewise-statement-importer/issues/30) can override Amount. [Repeated before or after balances](https://github.com/EricJunior1/savewise-statement-importer/issues/31) can also change the sign of a transaction. Use an [explicit mapping](#column-mapping) for a trusted signed amount or clean up ambiguous headings first.
 
 ## Ghana wallet CSV examples
 
@@ -200,7 +201,7 @@ Browse [unassigned starter issues](https://github.com/EricJunior1/savewise-state
 
 ## Contributors
 
-Thank you to the 23 community contributors whose 66 merged pull requests helped shape SaveWise through v0.3.14. The links below credit each author and show their changes.
+Thank you to the 23 community contributors whose 69 merged pull requests helped shape this release. The links below credit each author and show their changes.
 
 | Contributor | Merged work |
 | --- | --- |
@@ -212,7 +213,7 @@ Thank you to the 23 community contributors whose 66 merged pull requests helped 
 | [@amshivang](https://github.com/amshivang) | [#79](https://github.com/EricJunior1/savewise-statement-importer/pull/79) |
 | [@arry043](https://github.com/arry043) | [#18](https://github.com/EricJunior1/savewise-statement-importer/pull/18) |
 | [@Blessing-co](https://github.com/Blessing-co) | [#170](https://github.com/EricJunior1/savewise-statement-importer/pull/170) |
-| [@Dileepreddy93](https://github.com/Dileepreddy93) | [#178](https://github.com/EricJunior1/savewise-statement-importer/pull/178) |
+| [@Dileepreddy93](https://github.com/Dileepreddy93) | [#178](https://github.com/EricJunior1/savewise-statement-importer/pull/178), [#182](https://github.com/EricJunior1/savewise-statement-importer/pull/182), [#191](https://github.com/EricJunior1/savewise-statement-importer/pull/191) |
 | [@ds0008](https://github.com/ds0008) | [#51](https://github.com/EricJunior1/savewise-statement-importer/pull/51), [#67](https://github.com/EricJunior1/savewise-statement-importer/pull/67), [#110](https://github.com/EricJunior1/savewise-statement-importer/pull/110), [#149](https://github.com/EricJunior1/savewise-statement-importer/pull/149), [#169](https://github.com/EricJunior1/savewise-statement-importer/pull/169), [#172](https://github.com/EricJunior1/savewise-statement-importer/pull/172), [#174](https://github.com/EricJunior1/savewise-statement-importer/pull/174) |
 | [@Ermegi](https://github.com/Ermegi) | [#6](https://github.com/EricJunior1/savewise-statement-importer/pull/6) |
 | [@Green-Skeleton](https://github.com/Green-Skeleton) | [#177](https://github.com/EricJunior1/savewise-statement-importer/pull/177) |
@@ -221,7 +222,7 @@ Thank you to the 23 community contributors whose 66 merged pull requests helped 
 | [@Imraanabdalla](https://github.com/Imraanabdalla) | [#25](https://github.com/EricJunior1/savewise-statement-importer/pull/25), [#28](https://github.com/EricJunior1/savewise-statement-importer/pull/28), [#55](https://github.com/EricJunior1/savewise-statement-importer/pull/55), [#125](https://github.com/EricJunior1/savewise-statement-importer/pull/125), [#127](https://github.com/EricJunior1/savewise-statement-importer/pull/127), [#129](https://github.com/EricJunior1/savewise-statement-importer/pull/129), [#139](https://github.com/EricJunior1/savewise-statement-importer/pull/139), [#152](https://github.com/EricJunior1/savewise-statement-importer/pull/152), [#171](https://github.com/EricJunior1/savewise-statement-importer/pull/171), [#175](https://github.com/EricJunior1/savewise-statement-importer/pull/175), [#176](https://github.com/EricJunior1/savewise-statement-importer/pull/176) |
 | [@joshuajireh135](https://github.com/joshuajireh135) | [#71](https://github.com/EricJunior1/savewise-statement-importer/pull/71) |
 | [@mingqian-lab](https://github.com/mingqian-lab) | [#27](https://github.com/EricJunior1/savewise-statement-importer/pull/27) |
-| [@Murtuza-Chawala](https://github.com/Murtuza-Chawala) | [#39](https://github.com/EricJunior1/savewise-statement-importer/pull/39), [#40](https://github.com/EricJunior1/savewise-statement-importer/pull/40), [#54](https://github.com/EricJunior1/savewise-statement-importer/pull/54), [#69](https://github.com/EricJunior1/savewise-statement-importer/pull/69), [#73](https://github.com/EricJunior1/savewise-statement-importer/pull/73), [#81](https://github.com/EricJunior1/savewise-statement-importer/pull/81), [#91](https://github.com/EricJunior1/savewise-statement-importer/pull/91), [#93](https://github.com/EricJunior1/savewise-statement-importer/pull/93), [#100](https://github.com/EricJunior1/savewise-statement-importer/pull/100), [#111](https://github.com/EricJunior1/savewise-statement-importer/pull/111), [#114](https://github.com/EricJunior1/savewise-statement-importer/pull/114), [#124](https://github.com/EricJunior1/savewise-statement-importer/pull/124), [#173](https://github.com/EricJunior1/savewise-statement-importer/pull/173) |
+| [@Murtuza-Chawala](https://github.com/Murtuza-Chawala) | [#39](https://github.com/EricJunior1/savewise-statement-importer/pull/39), [#40](https://github.com/EricJunior1/savewise-statement-importer/pull/40), [#54](https://github.com/EricJunior1/savewise-statement-importer/pull/54), [#69](https://github.com/EricJunior1/savewise-statement-importer/pull/69), [#73](https://github.com/EricJunior1/savewise-statement-importer/pull/73), [#81](https://github.com/EricJunior1/savewise-statement-importer/pull/81), [#91](https://github.com/EricJunior1/savewise-statement-importer/pull/91), [#93](https://github.com/EricJunior1/savewise-statement-importer/pull/93), [#100](https://github.com/EricJunior1/savewise-statement-importer/pull/100), [#111](https://github.com/EricJunior1/savewise-statement-importer/pull/111), [#114](https://github.com/EricJunior1/savewise-statement-importer/pull/114), [#124](https://github.com/EricJunior1/savewise-statement-importer/pull/124), [#173](https://github.com/EricJunior1/savewise-statement-importer/pull/173), [#181](https://github.com/EricJunior1/savewise-statement-importer/pull/181) |
 | [@rajatkolhapure](https://github.com/rajatkolhapure) | [#112](https://github.com/EricJunior1/savewise-statement-importer/pull/112) |
 | [@rajumuke-dev](https://github.com/rajumuke-dev) | [#52](https://github.com/EricJunior1/savewise-statement-importer/pull/52) |
 | [@sar-kaar](https://github.com/sar-kaar) | [#123](https://github.com/EricJunior1/savewise-statement-importer/pull/123), [#130](https://github.com/EricJunior1/savewise-statement-importer/pull/130) |
@@ -229,6 +230,8 @@ Thank you to the 23 community contributors whose 66 merged pull requests helped 
 | [@yusufdhansay](https://github.com/yusufdhansay) | [#151](https://github.com/EricJunior1/savewise-statement-importer/pull/151) |
 
 ### Release acknowledgements
+
+Thanks to @Murtuza-Chawala for timestamp selection (#181) and @Dileepreddy93 for checking AM and PM separators (#182) and invisible descriptions (#191).
 
 Thanks to @Blessing-co, @Green-Skeleton and @Dileepreddy93 for their first merged contributions, and to @Imraanabdalla, @ds0008, @Murtuza-Chawala and @adamarfaoui for their continued work on 0.3.14.
 
