@@ -75,7 +75,10 @@ test("the row's own fees explain a gap, and any other difference is a conflict",
     row,
     `2027-01-04,D,10,0,0,${next},${after}`,
   ];
-  for (const [fee, levy] of [["Fees", "E-Levy"], ["Withdrawal_Charge", "Tax"], ["TransferFee", "Levy"]]) {
+  for (const [fee, levy] of [
+    ["Fees", "E-Levy"], ["Withdrawal_Charge", "Tax"], ["TransferFee", "Levy"],
+    ["Fee Amount", "Tax (GHS)"], ["Service Charges (GH₵)", "Withholding Tax Value"],
+  ]) {
     for (const [row, next, signed] of [
       ["50,1.50,0.50", 68, "-52.00"],
       ["50,-1.50,-0.50", 68, "-52.00"],
@@ -93,6 +96,25 @@ test("the row's own fees explain a gap, and any other difference is a conflict",
       assert.deepEqual(rows[3].slice(5), ["0", "0", ""]);
       assert.equal(rows[4][1], UNLISTED);
     }
+  }
+});
+
+test("a number that is not a fee does not explain a gap", () => {
+  // 120 - 47 = 73 out. C shows 50, and 50 + 23 = 73 is a coincidence.
+  for (const heading of [
+    "Tax ID", "TaxID", "tax_id", "Fee Code", "Charge Number", "Levy Ref", "Tax Rate", "Tax (%)", "Fee Type",
+    "Tax Year", "Amount before tax", "Total incl. fees", "Net of charges",
+  ]) {
+    const rows = infer([
+      "2027-01-01,A,10,0,100,110",
+      "2027-01-02,B,10,0,110,120",
+      "2027-01-03,C,50,23,0,0",
+      "2027-01-04,D,10,0,47,57",
+    ], `Date,Description,Amount,${heading},Balance Before,Balance After`);
+    assert.deepEqual(rows.slice(3, 5), [
+      ["2027-01-03", "C", "50", "23", "0", "0", ""],
+      ["2027-01-04", UNLISTED, "", "", "120.00", "47.00", "-73.00"],
+    ], heading);
   }
 });
 

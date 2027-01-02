@@ -285,6 +285,16 @@ function descriptionColumn(header: string[]): number | undefined {
   return findIn(header, /^description$/i, /descr|narrat|details|particular|(?<![a-z0-9])memo(?![a-z0-9])|remark/i, /^trans(action|\.)?\s*type$/i);
 }
 
+// The whole heading must name a fee, so "Tax ID", "Tax Rate" and "Amount before tax" don't count.
+// A fee heading missed here only leaves the gap as a separate adjustment.
+const FEE_HEADING = /^(?:(?:transaction|transfer|service|processing|withdrawal|bank|agent|network|momo|sms|e|electronic|withholding)[\s-]+)*(?:fees?|levy|levies|tax|taxes|charges?)(?:[\s-]+(?:amount|value))?$/i;
+
+/** Does a column hold the money charged for a fee, levy or tax? */
+function isFeeHeading(heading: string): boolean {
+  const words = heading.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ").trim();
+  return FEE_HEADING.test(words.replace(/\s*\((?:GHS|GHC|GH₵|₵)\)$/i, ""));
+}
+
 export const UNLISTED_CHANGE = "Balance change not listed on the statement";
 
 /**
@@ -331,10 +341,7 @@ export function withSignedAmount(rows: string[][], { inferBalanceGaps = false } 
 
   const dateCol = header.findIndex((h) => /date/i.test(h));
   const amountCol = header.findIndex((h) => /^amount$/i.test(h.trim()));
-  const feeCols = header.flatMap((h, i) => {
-    const words = h.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ");
-    return /\b(?:fees?|levy|levies|tax|charges?)\b/i.test(words) ? [i] : [];
-  });
+  const feeCols = header.flatMap((h, i) => (isFeeHeading(h) ? [i] : []));
   const descCol = descriptionColumn(header);
   const extra = new Map<number, string[][]>(); // rows to add just before (in time) body[i]
   const magnitude = (v: bigint) => (v < 0n ? -v : v);
