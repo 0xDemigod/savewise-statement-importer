@@ -10,6 +10,7 @@ import {
 } from "../src/index";
 import { minorToDecimalString as decimal } from "../src/money";
 import { zipSync, strToU8 } from "fflate";
+import { excelText } from "./excel.js";
 import mtn from "../examples/momo-lens/mtn-synthetic.csv";
 import tel from "../examples/momo-lens/telecel-synthetic.csv";
 const $ = (id) => document.getElementById(id);
@@ -255,12 +256,6 @@ function workbook(rows) {
   const ns = "http://schemas.openxmlformats.org/",
     rel = ns + "officeDocument/2006/relationships",
     main = ns + "spreadsheetml/2006/main";
-  const xml = (s) =>
-    s
-      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;");
   const link = (type, target) =>
     strToU8(
       '<Relationships xmlns="' +
@@ -282,7 +277,7 @@ function workbook(rows) {
             i && j > 2 && v !== ""
               ? "<c><v>" + v + "</v></c>"
               : '<c t="inlineStr"><is><t xml:space="preserve">' +
-                xml(v) +
+                excelText(v, i + 1, rows[0][j]) +
                 "</t></is></c>",
           )
           .join("") +
@@ -320,8 +315,15 @@ $("download").onclick = () => {
     data = parsed.parsed.map(values);
   const amount = (number) => (number ? { number } : "");
   let content;
-  if (format === "xlsx") content = workbook([headers, ...data]);
-  else if (format === "json")
+  text("message", "");
+  if (format === "xlsx") {
+    try {
+      content = workbook([headers, ...data]);
+    } catch (e) {
+      text("message", e.message);
+      return;
+    }
+  } else if (format === "json")
     content = JSON.stringify(
       data.map((row) => Object.fromEntries(headers.map((k, i) => [k, row[i]]))),
       null,
