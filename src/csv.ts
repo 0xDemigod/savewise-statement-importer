@@ -218,7 +218,8 @@ export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = 
     const date = parseStatementDate(raw[mapping.date] ?? "", mapping.dateFormat);
     if (!date) return errors.push({ rowNumber, message: `Unrecognised date (expected ${mapping.dateFormat})`, raw });
     const description = (raw[mapping.description] ?? "").trim();
-    if (!description.replace(/[\0\u00ad\u200b\u2060]/g, "").trim()) return errors.push({ rowNumber, message: "Missing description", raw });
+    // Invisible characters do not count as a description, but meaningful text stays as written.
+    if (!description.replace(/[\0\u00ad\u200b\u200d\u2060]/g, "").trim()) return errors.push({ rowNumber, message: "Missing description", raw });
     let signed: bigint;
     try {
       if (mapping.amount !== undefined) {
