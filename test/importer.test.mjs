@@ -886,6 +886,55 @@ test("parseStatementDate validates optional 24-hour and AM/PM clock times", () =
   );
 });
 
+test("parseStatementDate rejects line breaks before AM or PM", () => {
+  for (const [date, format] of [
+    ["2027-01-01", "YYYY-MM-DD"], ["02/03/2027", "DD/MM/YYYY"],
+    ["02/03/2027", "MM/DD/YYYY"], ["01 Jan 2027", "DD-MMM-YYYY"],
+  ]) {
+    for (const separator of ["\n", "\r\n", "\r", "\v", "\f", "\u2028", "\u2029"]) {
+      for (const time of ["10:20", "10:20:30"]) {
+        for (const meridiem of ["AM", "pm"]) {
+          assert.equal(parseStatementDate(`${date} ${time}${separator}${meridiem}`, format), null);
+        }
+      }
+    }
+  }
+});
+
+test("parseStatementDate preserves same-line whitespace before AM or PM", () => {
+  for (const [date, format, localDate] of [
+    ["2027-01-01", "YYYY-MM-DD", "2027-01-01"],
+    ["02/03/2027", "DD/MM/YYYY", "2027-03-02"],
+    ["02/03/2027", "MM/DD/YYYY", "2027-02-03"],
+    ["01 Jan 2027", "DD-MMM-YYYY", "2027-01-01"],
+  ]) {
+    for (const separator of ["", " ", "  ", "\t", "\u00a0", "\u202f"]) {
+      assert.deepEqual(parseStatementDate(`${date} 10:20${separator}PM`, format), {
+        localDate, at: new Date(`${localDate}T12:00:00.000Z`),
+      });
+    }
+  }
+});
+
+test("quoted date fields reject LF and CRLF before PM without losing multiline descriptions", () => {
+  const result = importCsv([
+    "Date,Description,Amount",
+    '"01 Jan 2027 10:20\nPM",Demo invalid LF,20.00',
+    '"01 Jan 2027 10:20\r\nPM",Demo invalid CRLF,-12.50',
+    '"01 Jan 2027 10:20 PM","Demo line one\nDemo line two",12.34',
+    '"02 Jan 2027 10:20 AM","Demo line three\r\nDemo line four",-5.67',
+  ].join("\r\n"), { dateFormat: "DD-MMM-YYYY" });
+  assert.deepEqual(result.errors.map(({ rowNumber, message }) => [rowNumber, message]), [
+    [1, "Unrecognised date (expected DD-MMM-YYYY)"],
+    [2, "Unrecognised date (expected DD-MMM-YYYY)"],
+  ]);
+  assert.deepEqual(result.parsed.map(row => [row.rowNumber, row.localDate, row.occurredAt.toISOString(), row.description, row.signedAmountMinor]), [
+    [3, "2027-01-01", "2027-01-01T12:00:00.000Z", "Demo line one\nDemo line two", 1234n],
+    [4, "2027-01-02", "2027-01-02T12:00:00.000Z", "Demo line three\r\nDemo line four", -567n],
+  ]);
+  assert.throws(() => toActualCsv(result), /every source row/);
+});
+
 test("parseStatementDate rejects mixed date delimiters and repeated time separators", () => {
   for (const format of ["DD/MM/YYYY", "MM/DD/YYYY"]) {
     const date = format === "DD/MM/YYYY" ? "2026-03-02" : "2026-02-03";
