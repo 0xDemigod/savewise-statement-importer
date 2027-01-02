@@ -765,6 +765,28 @@ test("CSV output preserves numeric negatives and neutralizes formula-like text",
   assert.throws(() => toCsv([[{ number: "=1+2" }]]), /Invalid numeric/);
 });
 
+test("CSV numeric cells reject array members instead of coercing them", () => {
+  for (const value of [[23], ["-1.25"], [], ["23", "24"]]) {
+    assert.throws(() => toCsv([[{ number: value }]]), { message: "Invalid numeric CSV cell" });
+  }
+});
+
+test("CSV numeric cells reject non-string primitive members", () => {
+  for (const value of [23, -1.25, 0, true, null, undefined]) {
+    assert.throws(() => toCsv([[{ number: value }]]), { message: "Invalid numeric CSV cell" });
+  }
+});
+
+test("CSV numeric strings preserve decimal notation and ordinary text quoting", () => {
+  assert.equal(toCsv([
+    [{ number: "23.00" }, { number: "-1.25" }, { number: "0" }, "23"],
+    ['Fictional, "quoted"', "-1.25", "ordinary text"],
+  ]), '23.00,-1.25,0,23\r\n"Fictional, ""quoted""",\'-1.25,ordinary text');
+  for (const value of ["1e3", "", " 23", "23.", "+23", "23,00"]) {
+    assert.throws(() => toCsv([[{ number: value }]]), { message: "Invalid numeric CSV cell" });
+  }
+});
+
 test("extracts a synthetic multipage bank PDF with signed rows and leaves input bytes intact", async () => {
   const bytes = await readFile(fixture("bank-statement.pdf"));
   const original = Buffer.from(bytes);
@@ -939,6 +961,21 @@ test("signed amounts reject conflicting credit and debit markers", () => {
   assert.deepEqual(result.errors.map(row => row.rowNumber), [1, 3, 5]);
   for (const error of result.errors) {
     assert.match(error.message, /sign conflicts.*marker/i);
+    assert.ok(!error.message.includes(amounts[error.rowNumber - 1]));
+  }
+  assert.throws(() => toActualCsv(result), /requires every source row/);
+});
+
+test("a plus sign inside accounting parentheses is rejected", () => {
+  const amounts = ["(+12)", "(+12) DR", "( + GHS 1,200.00 )", "+12", "(12)", "-12", "(-12)", "(12) DR", "+12 CR"];
+  const rows = amounts.map(amount => `2026-04-02,Demo,"${amount}"`);
+  const result = importCsv(["Date,Description,Amount", ...rows].join("\n"));
+  assert.deepEqual(result.parsed.map(row => [row.rowNumber, row.signedAmountMinor]), [
+    [4, 1200n], [5, -1200n], [6, -1200n], [7, -1200n], [8, -1200n], [9, 1200n],
+  ]);
+  assert.deepEqual(result.errors.map(row => row.rowNumber), [1, 2, 3]);
+  for (const error of result.errors) {
+    assert.match(error.message, /plus sign inside parentheses/i);
     assert.ok(!error.message.includes(amounts[error.rowNumber - 1]));
   }
   assert.throws(() => toActualCsv(result), /requires every source row/);
@@ -1238,3 +1275,35 @@ test("genuine Deposit and Withdrawal columns preserve transaction direction", ()
   assert.equal(result.parsed[0].signedAmountMinor, 10000n);
   assert.equal(result.parsed[1].signedAmountMinor, -2500n);
 });
+
+for (const csv of [
+  "Date,Memory,Details,Amount\n2026-01-01,3,Shop,-10",
+  "Date,Details,Memory,Amount\n2026-01-01,Shop,3,-10",
+]) {
+  test(`Memory is not treated as a Memo column: ${csv.split("\n")[0]}`, () => {
+    const result = importCsv(csv);
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed.length, 1);
+    assert.equal(result.parsed[0].description, "Shop");
+    assert.equal(result.parsed[0].signedAmountMinor, -1000n);
+  });
+}
+
+test("Memory alone is not selected as the description column", () => {
+  assert.throws(
+    () => importCsv("Date,Memory,Amount\n2026-01-01,3,-10"),
+    /Provide a mapping with date, description/,
+  );
+});
+
+for (const heading of ["Memo", "Payee Memo", "Transaction_Memo"]) {
+  test(`genuine ${heading} heading is still detected as description`, () => {
+    const result = importCsv(`Date,${heading},Amount\n2026-01-01,Shop,-10`);
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.parsed.length, 1);
+    assert.equal(result.parsed[0].description, "Shop");
+    assert.equal(result.parsed[0].signedAmountMinor, -1000n);
+  });
+}
