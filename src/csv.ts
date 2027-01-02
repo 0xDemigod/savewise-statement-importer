@@ -58,7 +58,14 @@ export function parseCsv(text: string, { delimiter = "," }: CsvParseOptions = {}
   return rows;
 }
 
-export type DateFormat = "YYYY-MM-DD" | "DD/MM/YYYY" | "MM/DD/YYYY" | "DD-MMM-YYYY";
+export const DATE_FORMATS = ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY", "DD-MMM-YYYY"] as const;
+export type DateFormat = (typeof DATE_FORMATS)[number];
+export const INVALID_MAPPING_MESSAGE =
+  "Provide a mapping with date, description, date format, and amount or debit/credit columns.";
+
+export function isDateFormat(value: unknown): value is DateFormat {
+  return typeof value === "string" && (DATE_FORMATS as readonly string[]).includes(value);
+}
 
 export type ColumnMapping = {
   date: number;
@@ -144,6 +151,9 @@ function parseSigned(value: string): bigint {
   const { v: amount, marker } = cleanAmount(value);
   const parenthesized = /^\(.*\)$/.test(amount);
   let v = parenthesized ? amount.slice(1, -1) : amount;
+  if (parenthesized && v.startsWith("+")) {
+    throw new MoneyParseError("Amount has a plus sign inside parentheses; review the transaction direction");
+  }
   const negative = parenthesized || v.startsWith("-");
   const conflict = negative ? marker === "cr" : v.startsWith("+") && marker === "dr";
   if (conflict) {
@@ -239,7 +249,9 @@ export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = 
       return errors.push({ rowNumber, message: e instanceof MoneyParseError ? e.message : "Invalid amount", raw });
     }
     if (signed === 0n) return errors.push({ rowNumber, message: "Amount is zero", raw });
-    const reference = mapping.reference !== undefined ? (raw[mapping.reference] ?? "").trim() || null : null;
+    const referenceCell = mapping.reference !== undefined ? (raw[mapping.reference] ?? "").trim() : "";
+    // Only the visibility check decides whether the reference is missing; meaningful references stay as written.
+    const reference = /[^\s\0\u200b-\u200d\u2060\ufeff]/.test(referenceCell) ? referenceCell : null;
     // Check the original cell so trimming cannot hide line breaks.
     const balanceMinor = mapping.balance === undefined ? null : money(raw[mapping.balance]);
     parsed.push({ rowNumber, localDate: date.localDate, occurredAt: date.at, description, signedAmountMinor: signed, reference, balanceMinor, raw });
@@ -268,7 +280,7 @@ function findIn(headers: string[], ...patterns: RegExp[]): number | undefined {
 }
 
 function descriptionColumn(header: string[]): number | undefined {
-  return findIn(header, /^description$/i, /descr|narrat|details|particular|memo|remark/i, /^trans(action|\.)?\s*type$/i);
+  return findIn(header, /^description$/i, /descr|narrat|details|particular|(?<![a-z0-9])memo(?![a-z0-9])|remark/i, /^trans(action|\.)?\s*type$/i);
 }
 
 export const UNLISTED_CHANGE = "Balance change not listed on the statement";
@@ -380,9 +392,12 @@ export function guessMapping(header: string[], sample: string[][]): Partial<Colu
       || /^(transaction|txn|trans|value|posting|credit|debit|booking|book|effective|settlement|payment|due)date(?:time)?$/i.test(name);
   });
   const firstDate = dateColumns.indexOf(true);
+  const namedDate = find(/^(transaction |txn |trans\.? |value |posting )?date$/i);
+  const preferredDate = namedDate !== undefined && /^value date$/i.test(header[namedDate].trim())
+    ? find(/^transaction date$/i) ?? namedDate
+    : namedDate;
   const date = hasDuplicateHeader(header, "date") ? undefined
-    : find(/^(transaction |txn |trans\.? |value |posting )?date$/i)
-    ?? (firstDate === -1 ? undefined : firstDate);
+    : preferredDate ?? (firstDate === -1 ? undefined : firstDate);
   const description = descriptionColumn(header);
   // Exclude identifiers, fees and standalone adjustments when looking for the transaction amount.
   const headingWords = header.map((h) => h.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " "));
@@ -446,8 +461,9 @@ export function toCsv(rows: CsvValue[][]): string {
       r
         .map((c) => {
           if (typeof c === "string") return csvCell(c);
-          if (!/^-?\d+(\.\d+)?$/.test(c.number)) throw new Error("Invalid numeric CSV cell");
-          return c.number;
+          const number = c.number;
+          if (typeof number !== "string" || !/^-?\d+(\.\d+)?$/.test(number)) throw new Error("Invalid numeric CSV cell");
+          return number;
         })
         .join(","),
     )
