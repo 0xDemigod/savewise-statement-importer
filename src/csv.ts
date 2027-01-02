@@ -206,6 +206,7 @@ function money(v: string | undefined): bigint | null {
 }
 
 export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = true, derivedAmounts = false } = {}): { parsed: ParsedRow[]; errors: RowError[] } {
+  if (typeof hasHeader !== "boolean") throw new TypeError("hasHeader must be a boolean.");
   const parsed: ParsedRow[] = [];
   const errors: RowError[] = [];
   const balances = derivedAmounts ? balanceColumns(rows[0]) : undefined;
