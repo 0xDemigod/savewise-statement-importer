@@ -239,7 +239,9 @@ export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = 
       return errors.push({ rowNumber, message: e instanceof MoneyParseError ? e.message : "Invalid amount", raw });
     }
     if (signed === 0n) return errors.push({ rowNumber, message: "Amount is zero", raw });
-    const reference = mapping.reference !== undefined ? (raw[mapping.reference] ?? "").trim() || null : null;
+    const referenceCell = mapping.reference !== undefined ? (raw[mapping.reference] ?? "").trim() : "";
+    // Only the visibility check decides whether the reference is missing; meaningful references stay as written.
+    const reference = /[^\s\0\u200b-\u200d\u2060\ufeff]/.test(referenceCell) ? referenceCell : null;
     // Check the original cell so trimming cannot hide line breaks.
     const balanceMinor = mapping.balance === undefined ? null : money(raw[mapping.balance]);
     parsed.push({ rowNumber, localDate: date.localDate, occurredAt: date.at, description, signedAmountMinor: signed, reference, balanceMinor, raw });
