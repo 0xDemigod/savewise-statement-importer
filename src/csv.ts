@@ -144,6 +144,9 @@ function parseSigned(value: string): bigint {
   const { v: amount, marker } = cleanAmount(value);
   const parenthesized = /^\(.*\)$/.test(amount);
   let v = parenthesized ? amount.slice(1, -1) : amount;
+  if (parenthesized && v.startsWith("+")) {
+    throw new MoneyParseError("Amount has a plus sign inside parentheses; review the transaction direction");
+  }
   const negative = parenthesized || v.startsWith("-");
   const conflict = negative ? marker === "cr" : v.startsWith("+") && marker === "dr";
   if (conflict) {

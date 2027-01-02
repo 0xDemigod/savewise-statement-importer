@@ -909,6 +909,21 @@ test("signed amounts reject conflicting credit and debit markers", () => {
   assert.throws(() => toActualCsv(result), /requires every source row/);
 });
 
+test("a plus sign inside accounting parentheses is rejected", () => {
+  const amounts = ["(+12)", "(+12) DR", "( + GHS 1,200.00 )", "+12", "(12)", "-12", "(-12)", "(12) DR", "+12 CR"];
+  const rows = amounts.map(amount => `2026-04-02,Demo,"${amount}"`);
+  const result = importCsv(["Date,Description,Amount", ...rows].join("\n"));
+  assert.deepEqual(result.parsed.map(row => [row.rowNumber, row.signedAmountMinor]), [
+    [4, 1200n], [5, -1200n], [6, -1200n], [7, -1200n], [8, -1200n], [9, 1200n],
+  ]);
+  assert.deepEqual(result.errors.map(row => row.rowNumber), [1, 2, 3]);
+  for (const error of result.errors) {
+    assert.match(error.message, /plus sign inside parentheses/i);
+    assert.ok(!error.message.includes(amounts[error.rowNumber - 1]));
+  }
+  assert.throws(() => toActualCsv(result), /requires every source row/);
+});
+
 test("a single leading Unicode minus parses as negative without rewriting descriptions", () => {
   const amounts = ["−12", "-12", "−12 DR", "GHS −1 234.56 DR", " − 12 "];
   const csv = ["Date,Description,Amount", ...amounts.map(amount => `2026-01-01,Demo − label,${amount}`)].join("\n");
