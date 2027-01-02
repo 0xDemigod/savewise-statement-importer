@@ -1304,6 +1304,50 @@ test("rejects zero-width-space-only descriptions while preserving emoji joiners 
   assert.ok(exported.includes("Café\u200bNotes"));
 });
 
+test("rejects standalone and mixed zero-width-joiner-only descriptions", () => {
+  for (const description of ["\u200d", "\u200d\u200d", "\u200d\u200b\u2060\u00ad\0", " \u200d\t\u2060 "]) {
+    for (const field of [description, `"${description}"`]) {
+      const result = importCsv(`Date,Description,Amount\n2027-01-01,${field},10`);
+      assert.deepEqual(result.parsed, []);
+      assert.deepEqual(result.errors, [{
+        rowNumber: 1, message: "Missing description", raw: ["2027-01-01", description, "10"],
+      }]);
+      assert.throws(() => toActualCsv(result), /every source row to pass/);
+    }
+  }
+});
+
+test("joiner-only rejected rows prevent strict exports even with valid transactions", () => {
+  const result = importCsv([
+    "Date,Description,Amount",
+    '2027-01-01," \u200d\r\n\u2060 ",20.00',
+    '2027-01-02,"👩\u200d🔬 Demo",12.34',
+    '2027-01-03,"\u00ad\u200d\u200b",-10.00',
+    '2027-01-04,"క్\u200dష Demo",-5.67',
+  ].join("\r\n"));
+  assert.deepEqual(result.errors.map(({ rowNumber, message }) => [rowNumber, message]), [
+    [1, "Missing description"], [3, "Missing description"],
+  ]);
+  assert.deepEqual(result.parsed.map(row => [row.rowNumber, row.localDate, row.description, row.signedAmountMinor]), [
+    [2, "2027-01-02", "👩\u200d🔬 Demo", 1234n],
+    [4, "2027-01-04", "క్\u200dష Demo", -567n],
+  ]);
+  assert.throws(() => toActualCsv(result), /every source row to pass/);
+});
+
+test("zero-width joiners inside meaningful descriptions are preserved in Actual CSV", () => {
+  const descriptions = ["👩\u200d🔬 Demo", "क्\u200dष Demo", "క్\u200dష Demo", "ع\u200dر Demo", "Café\u200dNotes"];
+  const result = importCsv(["Date,Description,Amount", ...descriptions.map(
+    (description, index) => `2027-01-0${index + 1},"${description}",${index % 2 ? "-5.67" : "12.34"}`,
+  )].join("\n"));
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.parsed.map(row => row.description), descriptions);
+  assert.deepEqual(result.parsed.map(row => row.raw[1]), descriptions);
+  assert.deepEqual(parseCsv(toActualCsv(result)).slice(1).map(row => row.slice(0, 3)), descriptions.map(
+    (description, index) => [`2027-01-0${index + 1}`, description, index % 2 ? "-5.67" : "12.34"],
+  ));
+});
+
 test("reference aliases match complete words, even after a misleading heading", () => {
   for (const heading of ["Transaction ID", "transaction_id", "transactionId", "TxnID", "Txn ID", "Ref",
     "PaymentReference", "payment_ref", "Receipt Number", "F_ID", "FID"]) {
