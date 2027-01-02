@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { guessMapping, importCsv, importPdf, normalize, parseCsv, parseStatementDate, toActualCsv, toCsv, withSignedAmount } from "../dist/index.js";
+import { guessMapping, importCsv, importPdf, mapRows, normalize, parseCsv, parseStatementDate, toActualCsv, toCsv, withSignedAmount } from "../dist/index.js";
 
 const fixture = (name) => new URL(`./fixtures/${name}`, import.meta.url);
 const example = new URL("../examples/mobile-money.csv", import.meta.url);
@@ -694,6 +694,37 @@ test("importCsv and normalize validate hasHeader before choosing which rows to i
   }
 });
 
+test("mapRows rejects non-boolean hasHeader before selecting rows", () => {
+  const rows = parseCsv("2027-01-01,First,10\n2027-01-02,Second,20");
+  const mapping = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
+  const error = { name: "TypeError", message: "hasHeader must be a boolean." };
+  for (const hasHeader of ["false", "true", "", 0, 1, null, {}, []]) {
+    assert.throws(() => mapRows(rows, mapping, { hasHeader }), error);
+    assert.throws(() => mapRows([], mapping, { hasHeader }), error);
+  }
+});
+
+test("mapRows retains both fictional payments with false, true or the default", () => {
+  const rows = parseCsv("2027-01-01,First,10\n2027-01-02,Second,20");
+  const mapping = { date: 0, description: 1, amount: 2, dateFormat: "YYYY-MM-DD" };
+  const expected = [
+    [1, "2027-01-01", "First", 1000n],
+    [2, "2027-01-02", "Second", 2000n],
+  ];
+  const header = [["Date", "Description", "Amount"], ...rows];
+  for (const result of [
+    mapRows(rows, mapping, { hasHeader: false }),
+    mapRows(header, mapping, { hasHeader: true }),
+    mapRows(header, mapping),
+    mapRows(header, mapping, { hasHeader: undefined }),
+  ]) {
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(result.parsed.map(({ rowNumber, localDate, description, signedAmountMinor }) =>
+      [rowNumber, localDate, description, signedAmountMinor]), expected);
+  }
+  assert.deepEqual(mapRows([], mapping, { hasHeader: false }), { parsed: [], errors: [] });
+});
+
 test("explicit mapping handles headerless CSV and rejects invalid columns", () => {
   const mapping = { date: 0, description: 1, amount: 2, dateFormat: "MM/DD/YYYY" };
   const result = importCsv('02/01/2026,Purchase,(9.20)', { hasHeader: false, mapping });
@@ -1205,6 +1236,32 @@ test("duplicate split headings require an explicit choice without exposing row d
   }
   const split = "Date,Description,Debit,Credit\n2026-04-02,Demo,0,20";
   assert.equal(importCsv(split).parsed[0].signedAmountMinor, 2000n);
+});
+
+test("duplicate Money Out headings require explicit mapping choices", () => {
+  const row = "2027-01-01,Shop,5,90,0";
+  for (const columns of ["Money Out,Money Out,Money In", "Money Out, money OUT ,Money In"]) {
+    const header = `Date,Description,${columns}`;
+    const csv = `${header}\n${row}`;
+    const [headings, ...rows] = parseCsv(csv);
+    const guess = guessMapping(headings, rows);
+    assert.equal(guess.debit, undefined);
+    assert.equal(guess.credit, undefined);
+    assert.throws(() => importCsv(csv), /multiple Debit columns.*--mapping.*debit index/i);
+
+    const mapping = { date: 0, description: 1, debit: 3, credit: 4, dateFormat: "YYYY-MM-DD" };
+    const selected = importCsv(csv, { mapping });
+    assert.equal(selected.parsed[0].localDate, "2027-01-01");
+    assert.equal(selected.parsed[0].signedAmountMinor, -9000n);
+    assert.match(toActualCsv(selected), /2027-01-01,Shop,-90\.00,/);
+
+    const balanced = importCsv(`${header},Balance Before,Balance After\n${row},100,75`);
+    assert.equal(balanced.parsed[0].signedAmountMinor, -2500n);
+    const signed = importCsv(`${header},Signed Amount\n${row},-12`);
+    assert.equal(signed.parsed[0].signedAmountMinor, -1200n);
+  }
+  const ordinary = importCsv("Date,Description,Money Out,Money In\n2027-01-01,Shop,5,0\n2027-01-02,Refund,0,20");
+  assert.deepEqual(ordinary.parsed.map(row => row.signedAmountMinor), [-500n, 2000n]);
 });
 
 test("rejects NUL-only descriptions while preserving Unicode and multiline text", () => {

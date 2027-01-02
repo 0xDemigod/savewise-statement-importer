@@ -206,6 +206,7 @@ function money(v: string | undefined): bigint | null {
 }
 
 export function mapRows(rows: string[][], mapping: ColumnMapping, { hasHeader = true, derivedAmounts = false } = {}): { parsed: ParsedRow[]; errors: RowError[] } {
+  if (typeof hasHeader !== "boolean") throw new TypeError("hasHeader must be a boolean.");
   const parsed: ParsedRow[] = [];
   const errors: RowError[] = [];
   const balances = derivedAmounts ? balanceColumns(rows[0]) : undefined;
@@ -402,7 +403,9 @@ function normalizeAmountHeader(header: string): string {
 }
 
 export function hasDuplicateHeader(header: string[], name: "amount" | "balance" | "date" | "debit" | "credit" | "reference"): boolean {
-  return header.filter((h) => normalizeAmountHeader(h) === name).length > 1;
+  const normalized = header.map(normalizeAmountHeader);
+  return normalized.filter((h) => h === name).length > 1
+    || (name === "debit" && normalized.filter((h) => h === "money out").length > 1);
 }
 
 /** Guess a column mapping from header names and the first data rows. */
