@@ -730,6 +730,28 @@ test("CSV output preserves numeric negatives and neutralizes formula-like text",
   assert.throws(() => toCsv([[{ number: "=1+2" }]]), /Invalid numeric/);
 });
 
+test("CSV numeric cells reject array members instead of coercing them", () => {
+  for (const value of [[23], ["-1.25"], [], ["23", "24"]]) {
+    assert.throws(() => toCsv([[{ number: value }]]), { message: "Invalid numeric CSV cell" });
+  }
+});
+
+test("CSV numeric cells reject non-string primitive members", () => {
+  for (const value of [23, -1.25, 0, true, null, undefined]) {
+    assert.throws(() => toCsv([[{ number: value }]]), { message: "Invalid numeric CSV cell" });
+  }
+});
+
+test("CSV numeric strings preserve decimal notation and ordinary text quoting", () => {
+  assert.equal(toCsv([
+    [{ number: "23.00" }, { number: "-1.25" }, { number: "0" }, "23"],
+    ['Fictional, "quoted"', "-1.25", "ordinary text"],
+  ]), '23.00,-1.25,0,23\r\n"Fictional, ""quoted""",\'-1.25,ordinary text');
+  for (const value of ["1e3", "", " 23", "23.", "+23", "23,00"]) {
+    assert.throws(() => toCsv([[{ number: value }]]), { message: "Invalid numeric CSV cell" });
+  }
+});
+
 test("extracts a synthetic multipage bank PDF with signed rows and leaves input bytes intact", async () => {
   const bytes = await readFile(fixture("bank-statement.pdf"));
   const original = Buffer.from(bytes);
